@@ -37,16 +37,13 @@ jobs:
           path: UniXNU-jln
           submodules: recursive
 
-      - name: checkout UniXNU core
+      - name: checkout UniXNU core (xVanTuring fork, pre-sync snapshot with tb128fu/SM6225 deltas)
         uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU
-          ref: deffe51c6859491d8cc51e464691863a6ff01153
+          repository: xVanTuring/UniXNU
+          ref: 4c2564f2265dc32913ffd75009a8d9ab58332d35
           path: UniXNU
           submodules: recursive
-
-      - name: patch UniXNU for SM6225 components
-        run: python3 UniXNU-jln/ci/patch-unixnu.py UniXNU
 
       - name: checkout UEFI base tree
         uses: actions/checkout@v4
