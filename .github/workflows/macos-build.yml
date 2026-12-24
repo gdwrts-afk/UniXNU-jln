@@ -60,6 +60,9 @@ jobs:
           cp UniXNU-jln/uefi-overlay/Resources/DTBs/jln.dtb uefi/Resources/DTBs/jln.dtb
           ls -la uefi/Platforms/Huawei/jlnPkg | head
 
+      - name: patch compiler flags for the runner's Xcode
+        run: python3 UniXNU-jln/ci/patch-flags.py UniXNU UniXNU-jln
+
       - name: select Xcode
         run: |
           XCODE_DEV=""
