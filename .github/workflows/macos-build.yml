@@ -45,6 +45,9 @@ jobs:
           path: UniXNU
           submodules: recursive
 
+      - name: patch UniXNU for SM6225 components
+        run: python3 UniXNU-jln/ci/patch-unixnu.py UniXNU
+
       - name: checkout UEFI base tree
         uses: actions/checkout@v4
         with:
