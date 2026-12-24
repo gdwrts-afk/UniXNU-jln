@@ -1,0 +1,36 @@
+#
+# Boot Shim Configs
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+# JLN-AL00 (Huawei nova 9 SE, SM6225) — FD window follows the SM6225 UniXNU template.
+# MemoryMapLib has the matching "UEFI FD" descriptor.
+#
+[uefi_fd]
+base = 0x5FC00000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "none"
+append_dtb         = false
+
+#
+# Android Boot Image Configs
+# Header v2 with a DTB section: the Huawei ABL applies the dtbo overlay to this tree.
+# Layout follows the device-verified Huawei MatePad 11 (dby_w09) port.
+#
+[boot_image]
+header_version = 2
+pagesize       = 4096
+base           = 0
+kernel_offset  = 0x8000
+tags_offset    = 0x1e00000
+dtb            = "Resources/DTBs/jln.dtb"
+dtb_offset     = 0x1f00000

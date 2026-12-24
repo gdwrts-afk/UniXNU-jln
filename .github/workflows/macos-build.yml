@@ -1,0 +1,143 @@
+name: macos-build
+
+# Manual macOS runner build for the Huawei nova 9 SE (JLN-AL00, SM6225) port.
+# Follows the tb128fu build sequence: kernel (twice), Data seed, payload, userdata, boot image.
+on:
+  workflow_dispatch:
+    inputs:
+      unique_chip_id:
+        description: "Platform seed, 16 hex digits (default 00000001)"
+        default: "00000001"
+      init_data:
+        description: "Create a new Data seed if none"
+        type: boolean
+        default: true
+      upload_userdata:
+        description: "Also build the large userdata root image"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - name: checkout device repo
+        uses: actions/checkout@v4
+        with:
+          path: UniXNU-jln
+          submodules: recursive
+
+      - name: checkout UniXNU core
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: deffe51c6859491d8cc51e464691863a6ff01153
+          path: UniXNU
+          submodules: recursive
+
+      - name: checkout UEFI base tree
+        uses: actions/checkout@v4
+        with:
+          repository: xVanTuring/uefi-tb128fu
+          path: uefi
+          submodules: false
+
+      - name: overlay jln UEFI package
+        run: |
+          mkdir -p uefi/Platforms/Huawei
+          cp -R UniXNU-jln/uefi-overlay/Platforms/Huawei/jlnPkg uefi/Platforms/Huawei/
+          cp UniXNU-jln/uefi-overlay/Resources/Configs/jln.toml uefi/Resources/Configs/jln.toml
+          cp UniXNU-jln/uefi-overlay/Resources/DTBs/jln.dtb uefi/Resources/DTBs/jln.dtb
+          ls -la uefi/Platforms/Huawei/jlnPkg | head
+
+      - name: select Xcode
+        run: |
+          XCODE_DEV=""
+          if [ -d "/Applications/Xcode_26.6.app/Contents/Developer" ]; then
+            XCODE_DEV="/Applications/Xcode_26.6.app/Contents/Developer"
+          else
+            LATEST_26=$(ls -d /Applications/Xcode_26.*.app 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$LATEST_26" ] && [ -d "$LATEST_26/Contents/Developer" ]; then
+              XCODE_DEV="$LATEST_26/Contents/Developer"
+            elif [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+              XCODE_DEV="/Applications/Xcode.app/Contents/Developer"
+            fi
+          fi
+          [ -n "$XCODE_DEV" ] || { echo "No usable Xcode found" >&2; exit 1; }
+          echo "DEVELOPER_DIR=$XCODE_DEV" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$XCODE_DEV" xcodebuild -version
+          DEVELOPER_DIR="$XCODE_DEV" xcrun --sdk iphoneos --show-sdk-version
+
+      - name: tools
+        run: |
+          brew install dtc lz4 cmake ninja mtools bison pkgconf zstd unifdef
+          brew install blacktop/tap/ipsw || true
+
+      - name: build kernel and payload
+        working-directory: UniXNU
+        env:
+          UNIXNU_UEFI: ${{ github.workspace }}/uefi
+          UID_SEED: ${{ inputs.unique_chip_id }}
+        run: |
+          set -euo pipefail
+          ./unixnu defconfig jln_defconfig -D ../UniXNU-jln
+          ./unixnu fetch -D ../UniXNU-jln
+          ./unixnu ipsw fetch -D ../UniXNU-jln
+          ./unixnu build kernel -D ../UniXNU-jln --jobs 4
+          ./unixnu build kernel -D ../UniXNU-jln --jobs 4
+
+          TREE="$PWD/out/jln/tree"
+          cd "$TREE"
+          if [ ! -d build/owner-data-fixture ]; then
+            python3 scripts/prepare-owner-data-fixture.py --output build/owner-data-fixture
+            python3 - <<'PY'
+import sys
+sys.path.insert(0, 'drivers/DarwinBoot/Test')
+import packed_ramdisk
+packed_ramdisk.pack('build/owner-data-fixture/owner-data-32.cdr',
+                    'build/owner-data-fixture/owner-data-32.dbr')
+PY
+            python3 scripts/seed-data-grow.py --gib 8 build/owner-data-fixture/owner-data-32.dbr \
+              build/owner-data-fixture/owner-data-8g.dbr
+          fi
+          python3 scripts/build-original-system-trust.py
+          cd "$GITHUB_WORKSPACE/UniXNU"
+          ./unixnu build payload -D ../UniXNU-jln --unique-chip-id "$UID_SEED" \
+            --data-ramdisk "$TREE/build/owner-data-fixture/owner-data-8g.dbr" --skip-setup \
+            --trust-cache "$TREE/build/original-static-system-trust/original-static-system.bundle"
+          ./unixnu bootimg -D ../UniXNU-jln \
+            --dtb "$UNIXNU_UEFI/Resources/DTBs/jln.dtb" \
+            --output "$PWD/out/jln/boot/boot-jln.img" || true
+
+          if [ "${{ inputs.upload_userdata }}" = "true" ]; then
+            ./unixnu build userdata -D ../UniXNU-jln \
+              --root-policy OS="$TREE/build/verified-root-os/manifest.bin" \
+              --root-policy SystemOS="$TREE/build/verified-root-systemos/manifest.bin" || true
+          fi
+
+      - name: collect outputs
+        run: |
+          mkdir -p artifacts
+          cp UniXNU/out/jln/kernel/kernel.macho artifacts/ 2>/dev/null || true
+          cp UniXNU/out/jln/payload/payload.img artifacts/ 2>/dev/null || true
+          cp UniXNU/out/jln/boot/boot*.img artifacts/ 2>/dev/null || true
+          cp UniXNU/out/jln/userdata/*.img artifacts/ 2>/dev/null || true
+          cp UniXNU/out/jln/package.manifest.json artifacts/ 2>/dev/null || true
+          ls -la artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jln-images
+          retention-days: 14
+          if-no-files-found: error
+          path: artifacts/*
