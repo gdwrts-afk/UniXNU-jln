@@ -242,6 +242,11 @@ jobs:
             python3 scripts/seed-data-grow.py --gib 8 build/owner-data-fixture/owner-data-32.dbr \
               build/owner-data-fixture/owner-data-8g.dbr
           fi
+          mkdir -p refer
+          if [ ! -f refer/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw ]; then
+            curl -L --retry 3 --fail -o refer/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw \
+              "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77166/DCA6CFE8-90E9-4B92-880D-3DE171798E40/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw"
+          fi
           python3 scripts/build-original-system-trust.py
           cd "$GITHUB_WORKSPACE/UniXNU"
           ./unixnu build payload -D ../UniXNU-jln --unique-chip-id "$UID_SEED" \
