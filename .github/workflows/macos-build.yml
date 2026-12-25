@@ -68,7 +68,7 @@ jobs:
           ls -la uefi/Platforms/Huawei/jlnPkg | head
 
       - name: patch compiler flags for the runner's Xcode
-        run: python3 UniXNU-jln/ci/patch-flags.py UniXNU UniXNU-jln
+        run: python3 UniXNU-jln/ci/patch-flags.py UniXNU UniXNU-jln UniXNU-qemu
 
       - name: select Xcode
         run: |
