@@ -180,6 +180,11 @@ jobs:
           ./unixnu fetch -D ../UniXNU-jln
           ./unixnu ipsw fetch -D ../UniXNU-jln
           ./unixnu tree -D ../UniXNU-jln
+          # placeholder firmware blobs (tb128fu's Himax touch firmware / Adreno zap shader are not available in CI;
+          # the probes that embed them only run with tb128fu-touch= / tb128fu-gpu= boot arguments, which jln does not pass)
+          mkdir -p out/jln/tree/.cache/firmware/touch out/jln/tree/.cache/firmware/gpu
+          head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/touch/Himax_firmware.bin
+          head -c 256 /dev/zero > out/jln/tree/.cache/firmware/gpu/a610_zap.elf
           mkdir -p out/jln
           ln -sfn "$GITHUB_WORKSPACE/uefi-toolchain" out/jln/toolchain
           mkdir -p out/jln/tree/build/storage-abi
@@ -194,7 +199,9 @@ jobs:
           board.write_text(t.replace('"build-gop-legacy-display.py",\n', ''))
           c = Path('out/jln/.config')
           s = c.read_text()
-          c.write_text(s.replace('CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y', '# CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y'))
+          s = s.replace('CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y', '# CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y')
+          s = s.replace('CONFIG_XNU_BOOT_PROGRESS=y', '# CONFIG_XNU_BOOT_PROGRESS=y')
+          c.write_text(s)
           PY
           ./unixnu build kernel -D ../UniXNU-jln --jobs 4
           # phase 2: put the display archive back now that out/jln/kernel/kernel.macho exists
