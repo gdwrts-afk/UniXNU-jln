@@ -121,6 +121,7 @@ jobs:
           t = t.replace('"build-native-aes-bindings.py",\n', '')
           t = t.replace('"build-arm-driver.py NativeAES",\n', '')
           t = t.replace('kits/NativePrelink', 'kits/XnuPrelink')
+          t = t.replace('panic_screen = true', 'panic_screen = false  # CI lab: entry-probe addresses differ')
           board.write_text(t)
           for p in Path('UniXNU-qemu/scripts').glob('*.py'):
               s = p.read_text()
