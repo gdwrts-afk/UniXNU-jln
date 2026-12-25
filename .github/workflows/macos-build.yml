@@ -25,10 +25,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: macos-build-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ${{ inputs.runner }}
