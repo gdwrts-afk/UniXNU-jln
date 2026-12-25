@@ -108,6 +108,10 @@ jobs:
               s = p.read_text()
               if 'kits/NativePrelink' in s:
                   p.write_text(s.replace('kits/NativePrelink', 'kits/XnuPrelink'))
+          cfg = Path('UniXNU-qemu/configs/qemu_defconfig')
+          ct = cfg.read_text()
+          if 'CONFIG_XNU_BUILD_ARCHIVES' not in ct:
+              cfg.write_text(ct + '\nCONFIG_XNU_BUILD_ARCHIVES=y\n')
           print('patched qemu repo')
           PY
           cp UniXNU-jln/ci/build-software-aes-bindings.py UniXNU/scripts/build-software-aes-bindings.py
