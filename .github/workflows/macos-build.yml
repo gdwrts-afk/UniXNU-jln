@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 360
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: checkout device repo
         uses: actions/checkout@v4
