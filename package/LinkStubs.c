@@ -11,3 +11,11 @@ __attribute__((weak)) void native_legacy_display_probe(void)
 
 // boot_progress_poll is a weak reference of NativeUfs/NativeVirtioBlock; CONFIG_XNU_BOOT_PROGRESS links the real
 // definition from build/boot-progress, and an undefined weak symbol stays a null call when the page is off.
+
+// CI two-phase build: weak placeholders so phase 1 links without the boot-progress / display archives.
+// Phase 2 links the real definitions; weak definitions do not conflict with strong ones.
+#include <stdint.h>
+__attribute__((weak)) void boot_progress_poll(void) {}
+__attribute__((weak)) int boot_log_export_put(uint32_t generation, uint32_t total, uint32_t offset, const void *data, uint32_t size) { return 0; }
+__attribute__((weak)) void native_gop_handoff_call(void) {}
+__attribute__((weak)) void *native_gop_handoff_memory(void) { return 0; }
