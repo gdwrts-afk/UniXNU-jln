@@ -151,6 +151,25 @@ jobs:
           p.write_text(s)
           print('patched virtio bindings guards')
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path('UniXNU/package/UniXNUPkg/Library/UniXNULib/Main.c')
+          s = main.read_text()
+          if 'UNIXNU-APP: start' not in s:
+              s = s.replace('  UniXNULogInit ();',
+                            '  UniXNULogInit ();\n  gST->ConOut->OutputString (gST->ConOut, L"UNIXNU-APP: start\\r\\n");', 1)
+              s = s.replace('  UniXNUConfigLoad (ImageHandle, &Config);',
+                            '  UniXNUConfigLoad (ImageHandle, &Config);\n  {\n    CHAR16 Diag[192];\n    UnicodeSPrint (Diag, sizeof (Diag), L"UNIXNU-APP: entries=%u err=%a\\r\\n", (UINT32)Config.EntryCount, Config.Error);\n    gST->ConOut->OutputString (gST->ConOut, Diag);\n  }', 1)
+              main.write_text(s)
+          app = Path('UniXNU/package/UniXNUPkg/Application/UniXNU/UniXNU.c')
+          a = app.read_text()
+          if 'UNIXNU-APP: run returned' not in a:
+              a = a.replace('  Status = UniXNURun (ImageHandle, Host);',
+                            '  Status = UniXNURun (ImageHandle, Host);\n  {\n    CHAR16 Diag[128];\n    UnicodeSPrint (Diag, sizeof (Diag), L"UNIXNU-APP: run returned %r host=%d\\r\\n", Status, (INTN)Host);\n    gST->ConOut->OutputString (gST->ConOut, Diag);\n    gBS->Stall (8000000);\n  }', 1)
+              a = a.replace('#include <Library/UniXNULib.h>', '#include <Library/UniXNULib.h>\n#include <Library/PrintLib.h>', 1)
+              app.write_text(a)
+          print('patched UniXNU app diagnostics')
+          PY
 
       - name: build QEMU board and generate the audit inputs
         working-directory: UniXNU
@@ -274,6 +293,7 @@ jobs:
           ./unixnu build payload -D ../UniXNU-jln --unique-chip-id "$UID_SEED" \
             --data-ramdisk "$TREE/build/owner-data-fixture/owner-data-8g.dbr" --skip-setup \
             --trust-cache "$TREE/build/original-static-system-trust/original-static-system.bundle"
+          ./unixnu build firmware -D ../UniXNU-jln
           ./unixnu bootimg -D ../UniXNU-jln \
             --dtb "$UNIXNU_UEFI/Resources/DTBs/jln.dtb" \
             --output "$PWD/out/jln/boot/boot-jln.img" || true
@@ -293,6 +313,7 @@ jobs:
           cp UniXNU/out/jln/boot/boot*.img artifacts/ 2>/dev/null || true
           cp UniXNU/out/jln/userdata/*.img artifacts/ 2>/dev/null || true
           cp UniXNU/out/jln/package.manifest.json artifacts/ 2>/dev/null || true
+          cp uefi/Build/jlnPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd artifacts/ 2>/dev/null || true
           ls -la artifacts
 
       - uses: actions/upload-artifact@v4
