@@ -104,6 +104,7 @@ jobs:
           board = Path('UniXNU-qemu/board.toml')
           t = board.read_text()
           t = t.replace('"build-native-aes-bindings.py",\n', '')
+          t = t.replace('"build-arm-driver.py NativeAES",\n', '')
           t = t.replace('kits/NativePrelink', 'kits/XnuPrelink')
           board.write_text(t)
           for p in Path('UniXNU-qemu/scripts').glob('*.py'):
@@ -112,8 +113,11 @@ jobs:
                   p.write_text(s.replace('kits/NativePrelink', 'kits/XnuPrelink'))
           cfg = Path('UniXNU-qemu/configs/qemu_defconfig')
           ct = cfg.read_text()
+          if 'CONFIG_XNU_NATIVE_AES=y' in ct:
+              ct = ct.replace('CONFIG_XNU_NATIVE_AES=y', '# CONFIG_XNU_NATIVE_AES=y  # CI lab: AES audit unavailable')
           if 'CONFIG_XNU_BUILD_ARCHIVES' not in ct:
-              cfg.write_text(ct + '\nCONFIG_XNU_BUILD_ARCHIVES=y\n')
+              ct = ct + '\nCONFIG_XNU_BUILD_ARCHIVES=y\n'
+          cfg.write_text(ct)
           print('patched qemu repo')
           PY
           cp UniXNU-jln/ci/build-software-aes-bindings.py UniXNU/scripts/build-software-aes-bindings.py
