@@ -185,6 +185,7 @@ jobs:
           mkdir -p out/jln/tree/.cache/firmware/touch out/jln/tree/.cache/firmware/gpu
           head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/touch/Himax_firmware.bin
           head -c 256 /dev/zero > out/jln/tree/.cache/firmware/gpu/a610_zap.elf
+          head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/gpu/a630_sqe.fw
           mkdir -p out/jln
           ln -sfn "$GITHUB_WORKSPACE/uefi-toolchain" out/jln/toolchain
           mkdir -p out/jln/tree/build/storage-abi
