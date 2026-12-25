@@ -136,6 +136,16 @@ jobs:
           print('patched qemu repo')
           PY
           cp UniXNU-jln/ci/build-software-aes-bindings.py UniXNU/scripts/build-software-aes-bindings.py
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('UniXNU/scripts/build-virtio-mmio-bindings.py')
+          s = p.read_text()
+          old = "if not own or (row['slot'] not in (0, 1) and readable[actual].split('::', 1)[1] != readable[expected].split('::', 1)[1]):"
+          new = "if not own or (row['slot'] not in (0, 1) and (readable[actual].split('::', 1)[1] if '::' in readable[actual] else readable[actual]) != (readable[expected].split('::', 1)[1] if '::' in readable[expected] else readable[expected])):"
+          if old in s:
+              p.write_text(s.replace(old, new))
+              print('patched virtio bindings demangle guard')
+          PY
 
       - name: build QEMU board and generate the audit inputs
         working-directory: UniXNU
