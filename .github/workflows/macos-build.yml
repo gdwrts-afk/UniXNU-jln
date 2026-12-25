@@ -52,6 +52,13 @@ jobs:
           path: uefi
           submodules: false
 
+      - name: checkout UniXNU-qemu (lab audit inputs)
+        uses: actions/checkout@v4
+        with:
+          repository: xVanTuring/UniXNU-qemu
+          path: UniXNU-qemu
+          submodules: false
+
       - name: overlay jln UEFI package
         run: |
           mkdir -p uefi/Platforms/Huawei
@@ -83,8 +90,42 @@ jobs:
 
       - name: tools
         run: |
-          brew install dtc lz4 cmake ninja mtools bison pkgconf zstd unifdef
+          brew install dtc lz4 cmake ninja mtools bison pkgconf zstd unifdef qemu
           brew install blacktop/tap/ipsw || true
+
+      - name: adapt qemu repo and AES bindings to the fork core
+        run: |
+          set -euo pipefail
+          # the qemu board repo predates the NativePrelink -> XnuPrelink rename and the removal of build-native-aes-bindings.py
+          python3 - <<'PY'
+          from pathlib import Path
+          board = Path('UniXNU-qemu/board.toml')
+          t = board.read_text()
+          t = t.replace('"build-native-aes-bindings.py",\n', '')
+          t = t.replace('kits/NativePrelink', 'kits/XnuPrelink')
+          board.write_text(t)
+          for p in Path('UniXNU-qemu/scripts').glob('*.py'):
+              s = p.read_text()
+              if 'kits/NativePrelink' in s:
+                  p.write_text(s.replace('kits/NativePrelink', 'kits/XnuPrelink'))
+          print('patched qemu repo')
+          PY
+          cp UniXNU-jln/ci/build-software-aes-bindings.py UniXNU/scripts/build-software-aes-bindings.py
+
+      - name: build QEMU board and generate the audit inputs
+        working-directory: UniXNU
+        env:
+          UID_SEED: ${{ inputs.unique_chip_id }}
+        run: |
+          set -euo pipefail
+          ./unixnu defconfig qemu_defconfig -D ../UniXNU-qemu
+          ./unixnu fetch -D ../UniXNU-qemu
+          ./unixnu ipsw fetch -D ../UniXNU-qemu
+          ./unixnu build package kernel -D ../UniXNU-qemu --jobs 4
+          ./unixnu build payload -D ../UniXNU-qemu --unique-chip-id "$UID_SEED" --jobs 4
+          cd out/qemu/tree
+          python3 scripts/build-storage-abi.py
+          python3 scripts/build-display-abi.py
 
       - name: build kernel and payload
         working-directory: UniXNU
@@ -96,6 +137,9 @@ jobs:
           ./unixnu defconfig jln_defconfig -D ../UniXNU-jln
           ./unixnu fetch -D ../UniXNU-jln
           ./unixnu ipsw fetch -D ../UniXNU-jln
+          ./unixnu tree -D ../UniXNU-jln
+          mkdir -p out/jln/tree/build/storage-abi
+          cp out/qemu/tree/build/storage-abi/interface-audit.json out/jln/tree/build/storage-abi/interface-audit.json
           ./unixnu build kernel -D ../UniXNU-jln --jobs 4
           ./unixnu build kernel -D ../UniXNU-jln --jobs 4
 
