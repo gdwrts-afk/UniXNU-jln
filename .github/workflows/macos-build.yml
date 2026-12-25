@@ -192,7 +192,29 @@ jobs:
           mkdir -p "$TV/os-mount" "$TV/systemos-mount"
           ls -la out/ipsw/21H461 | head -20
           for f in out/ipsw/21H461/*.dmg; do cp "$f" "$TV/"; done
-          cp out/ipsw/21H461/044-76040-038.dmg.trustcache "$TV/static-trustcache.bin"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('out/ipsw/21H461/044-76040-038.dmg.trustcache')
+          d = p.read_bytes()
+          def der(b, at):
+              tag, size = b[at], b[at + 1]
+              at += 2
+              if size & 128:
+                  n = size & 127
+                  size = int.from_bytes(b[at:at + n], 'big')
+                  at += n
+              return tag, b[at:at + size], at + size
+          tag, seq, end = der(d, 0)
+          fields = []
+          cur = 0
+          while cur < len(seq):
+              k, v, cur = der(seq, cur)
+              fields.append((k, v))
+          payload = fields[3][1] if len(fields) == 4 and fields[0][1] == b'IM4P' else seq
+          out = Path('out/jln/tree/.cache/firmware/target-volumes/static-trustcache.bin')
+          out.write_bytes(payload)
+          print('static-trustcache.bin bytes', len(payload))
+          PY
           hdiutil attach -readonly -nobrowse -mountpoint "$TV/os-mount" "$TV/044-76040-038.dmg"
           hdiutil attach -readonly -nobrowse -mountpoint "$TV/systemos-mount" "$TV/044-76034-038.dmg"
           mkdir -p out/jln
