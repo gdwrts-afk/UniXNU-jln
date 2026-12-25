@@ -151,6 +151,8 @@ jobs:
           ./unixnu fetch -D ../UniXNU-qemu
           ./unixnu ipsw fetch -D ../UniXNU-qemu
           ./unixnu build package kernel -D ../UniXNU-qemu --jobs 4
+          mkdir -p out/qemu
+          ln -sfn "$GITHUB_WORKSPACE/uefi-toolchain" out/qemu/toolchain
           ./unixnu build payload -D ../UniXNU-qemu --unique-chip-id "$UID_SEED" --jobs 4
           cd out/qemu/tree
           python3 scripts/build-storage-abi.py
@@ -167,6 +169,8 @@ jobs:
           ./unixnu fetch -D ../UniXNU-jln
           ./unixnu ipsw fetch -D ../UniXNU-jln
           ./unixnu tree -D ../UniXNU-jln
+          mkdir -p out/jln
+          ln -sfn "$GITHUB_WORKSPACE/uefi-toolchain" out/jln/toolchain
           mkdir -p out/jln/tree/build/storage-abi
           cp out/qemu/tree/build/storage-abi/interface-audit.json out/jln/tree/build/storage-abi/interface-audit.json
           ./unixnu build kernel -D ../UniXNU-jln --jobs 4
