@@ -186,11 +186,15 @@ jobs:
           cp out/qemu/tree/build/storage-abi/interface-audit.json out/jln/tree/build/storage-abi/interface-audit.json
 
           # phase 1: link the kernel without the display archive (it reads the previous kernel.macho)
+          cp out/jln/.config out/jln/.config.full
           python3 - <<'PY'
           from pathlib import Path
           board = Path('../UniXNU-jln/board.toml')
           t = board.read_text()
           board.write_text(t.replace('"build-gop-legacy-display.py",\n', ''))
+          c = Path('out/jln/.config')
+          s = c.read_text()
+          c.write_text(s.replace('CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y', '# CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y'))
           PY
           ./unixnu build kernel -D ../UniXNU-jln --jobs 4
           # phase 2: put the display archive back now that out/jln/kernel/kernel.macho exists
@@ -202,6 +206,7 @@ jobs:
               t = t.replace('"build-adreno740-accelerator.py --component Adreno610",\n',
                             '"build-adreno740-accelerator.py --component Adreno610",\n"build-gop-legacy-display.py",\n')
           board.write_text(t)
+          Path('out/jln/.config').write_text(Path('out/jln/.config.full').read_text())
           PY
           ./unixnu build kernel -D ../UniXNU-jln --jobs 4
 
