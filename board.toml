@@ -7,7 +7,7 @@
 name = "jln"
 soc = "SM6225"
 description = "Huawei nova 9 SE (JLN-AL00, SM6225)"
-kit = "jln"                    # a package/ of this repository would appear as kits/tb128fu in the build tree
+kit = "tb128fu"                    # a package/ of this repository would appear as kits/tb128fu in the build tree
 
 # The same target OS image as UniXNU-sheng: the unchanged iPad7,1 iPadOS 17.7.11 restore image.
 [ipsw]
