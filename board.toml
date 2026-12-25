@@ -175,7 +175,7 @@ skip_setup_tool = "scripts/seed-data-skip-setup.py"
 skip_setup_args = ["--no-auto-dim", "--plain-framebuffer"]
 # The panic screen does not fit next to a stage 3/4 reset probe (0x45 bytes short): set it to false while
 # entry_probe_reset_delay is nonzero.
-panic_screen = true
+panic_screen = false  # CI: entry-probe addresses assume the author's kernel layout
 # Diagnostic: reset this many seconds after the MMU is enabled (stage 3). A reset proves the CPU got through the
 # MMU enable; no reset means it hangs there. 0/absent keeps --no-reset (stages 3 and 4 off).
 entry_probe_reset_delay = 0
