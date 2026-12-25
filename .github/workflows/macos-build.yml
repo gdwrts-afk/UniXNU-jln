@@ -106,7 +106,7 @@ jobs:
             ln -sf "$LLVM_PREFIX/bin/$name" "$GITHUB_WORKSPACE/uefi-toolchain/$name"
           done
           ln -sf "$LLD_PREFIX/bin/lld-link" "$GITHUB_WORKSPACE/uefi-toolchain/lld-link"
-          echo "CLANG_BIN=$GITHUB_WORKSPACE/uefi-toolchain" >> "$GITHUB_ENV"
+          echo "CLANG_BIN=$GITHUB_WORKSPACE/uefi-toolchain/" >> "$GITHUB_ENV"
           echo "$LLVM_PREFIX/bin" >> "$GITHUB_PATH"
           echo "$LLD_PREFIX/bin" >> "$GITHUB_PATH"
 
