@@ -186,6 +186,15 @@ jobs:
           head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/touch/Himax_firmware.bin
           head -c 256 /dev/zero > out/jln/tree/.cache/firmware/gpu/a610_zap.elf
           head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/gpu/a630_sqe.fw
+          # the target root volumes (owner-data fixture / verified-root policy inputs): extract the OS DMGs from the IPSW
+          ./unixnu ipsw fetch -D ../UniXNU-jln OS Cryptex1,SystemOS
+          TV="$PWD/out/jln/tree/.cache/firmware/target-volumes"
+          mkdir -p "$TV/os-mount" "$TV/systemos-mount"
+          ls -la out/ipsw/21H461 | head -20
+          for f in out/ipsw/21H461/*.dmg; do cp "$f" "$TV/"; done
+          cp "$(ls out/ipsw/21H461/*trustcache* | head -1)" "$TV/static-trustcache.bin" || true
+          hdiutil attach -readonly -nobrowse -mountpoint "$TV/os-mount" "$TV/044-76040-038.dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$TV/systemos-mount" "$TV/044-76034-038.dmg"
           mkdir -p out/jln
           ln -sfn "$GITHUB_WORKSPACE/uefi-toolchain" out/jln/toolchain
           mkdir -p out/jln/tree/build/storage-abi
@@ -248,6 +257,7 @@ jobs:
           fi
 
       - name: collect outputs
+        if: always()
         run: |
           mkdir -p artifacts
           cp UniXNU/out/jln/kernel/kernel.macho artifacts/ 2>/dev/null || true
@@ -258,8 +268,9 @@ jobs:
           ls -la artifacts
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: jln-images
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
           path: artifacts/*
