@@ -126,7 +126,10 @@ jobs:
           for p in Path('UniXNU-qemu/scripts').glob('*.py'):
               s = p.read_text()
               if 'kits/NativePrelink' in s:
-                  p.write_text(s.replace('kits/NativePrelink', 'kits/XnuPrelink'))
+                  s = s.replace('kits/NativePrelink', 'kits/XnuPrelink')
+              if 'build/native-prelink' in s:
+                  s = s.replace('build/native-prelink', 'build/xnu-prelink')
+              p.write_text(s)
           cfg = Path('UniXNU-qemu/configs/qemu_defconfig')
           ct = cfg.read_text()
           if 'CONFIG_XNU_NATIVE_AES=y' in ct:
