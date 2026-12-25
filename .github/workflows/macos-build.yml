@@ -16,6 +16,11 @@ on:
         description: "Also build the large userdata root image"
         type: boolean
         default: true
+      runner:
+        description: "Runner label (macos-15/26 arm64; macos-13/14 intel)"
+        type: choice
+        options: ["macos-15", "macos-26", "macos-14", "macos-13"]
+        default: "macos-15"
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
