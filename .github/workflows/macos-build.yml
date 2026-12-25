@@ -97,8 +97,18 @@ jobs:
 
       - name: tools
         run: |
-          brew install dtc lz4 cmake ninja mtools bison pkgconf zstd unifdef qemu
+          brew install dtc lz4 cmake ninja mtools bison pkgconf zstd unifdef qemu llvm lld
           brew install blacktop/tap/ipsw || true
+          LLVM_PREFIX=$(brew --prefix llvm)
+          LLD_PREFIX=$(brew --prefix lld)
+          mkdir -p "$GITHUB_WORKSPACE/uefi-toolchain"
+          for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy llvm-ar llvm-strip; do
+            ln -sf "$LLVM_PREFIX/bin/$name" "$GITHUB_WORKSPACE/uefi-toolchain/$name"
+          done
+          ln -sf "$LLD_PREFIX/bin/lld-link" "$GITHUB_WORKSPACE/uefi-toolchain/lld-link"
+          echo "CLANG_BIN=$GITHUB_WORKSPACE/uefi-toolchain" >> "$GITHUB_ENV"
+          echo "$LLVM_PREFIX/bin" >> "$GITHUB_PATH"
+          echo "$LLD_PREFIX/bin" >> "$GITHUB_PATH"
 
       - name: adapt qemu repo and AES bindings to the fork core
         run: |
