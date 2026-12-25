@@ -192,7 +192,7 @@ jobs:
           mkdir -p "$TV/os-mount" "$TV/systemos-mount"
           ls -la out/ipsw/21H461 | head -20
           for f in out/ipsw/21H461/*.dmg; do cp "$f" "$TV/"; done
-          cp "$(ls out/ipsw/21H461/*trustcache* | head -1)" "$TV/static-trustcache.bin" || true
+          cp out/ipsw/21H461/044-76040-038.dmg.trustcache "$TV/static-trustcache.bin"
           hdiutil attach -readonly -nobrowse -mountpoint "$TV/os-mount" "$TV/044-76040-038.dmg"
           hdiutil attach -readonly -nobrowse -mountpoint "$TV/systemos-mount" "$TV/044-76034-038.dmg"
           mkdir -p out/jln
