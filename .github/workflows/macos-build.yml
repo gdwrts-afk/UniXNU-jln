@@ -70,9 +70,6 @@ jobs:
           cp UniXNU-jln/uefi-overlay/Resources/DTBs/jln.dtb uefi/Resources/DTBs/jln.dtb
           ls -la uefi/Platforms/Huawei/jlnPkg | head
 
-      - name: patch compiler flags for the runner's Xcode
-        run: python3 UniXNU-jln/ci/patch-flags.py UniXNU UniXNU-jln UniXNU-qemu
-
       - name: select Xcode
         run: |
           XCODE_DEV=""
@@ -90,6 +87,14 @@ jobs:
           echo "DEVELOPER_DIR=$XCODE_DEV" >> "$GITHUB_ENV"
           DEVELOPER_DIR="$XCODE_DEV" xcodebuild -version
           DEVELOPER_DIR="$XCODE_DEV" xcrun --sdk iphoneos --show-sdk-version
+
+      - name: patch compiler flags for the runner's Xcode
+        run: |
+          if echo 'int x;' | xcrun clang -Wno-unnecessary-virtual-specifier -x c -c - -o /dev/null 2>/dev/null; then
+            echo "clang supports -Wno-unnecessary-virtual-specifier; no patch needed"
+          else
+            python3 UniXNU-jln/ci/patch-flags.py UniXNU UniXNU-jln UniXNU-qemu
+          fi
 
       - name: tools
         run: |
