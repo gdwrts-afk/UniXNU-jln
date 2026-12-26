@@ -194,6 +194,17 @@ jobs:
               app.write_text(a)
           print('patched UniXNU app diagnostics')
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('uefi/Platforms/Xiaomi/shengPkg/Drivers/ShengBootMemoryDxe/ShengBootMemoryDxe.c')
+          s = p.read_text()
+          if 'InstallConfigurationTable (&gFdtTableGuid' not in s:
+              s = s.replace('#include <Library/HobLib.h>', '#include <Library/HobLib.h>\n#include <Guid/Fdt.h>', 1)
+              s = s.replace('  AddMemory ((VOID *)(UINTN)Dtb);',
+                            '  gBS->InstallConfigurationTable (&gFdtTableGuid, (VOID *)(UINTN)Dtb);\n  AddMemory ((VOID *)(UINTN)Dtb);', 1)
+              p.write_text(s)
+          print('patched ShengBootMemoryDxe FDT config table')
+          PY
 
       - name: build QEMU board and generate the audit inputs
         working-directory: UniXNU
