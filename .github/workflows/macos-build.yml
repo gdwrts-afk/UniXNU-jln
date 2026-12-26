@@ -161,6 +161,17 @@ jobs:
               s = s.replace('  UniXNUConfigLoad (ImageHandle, &Config);',
                             '  UniXNUConfigLoad (ImageHandle, &Config);\n  {\n    CHAR16 Diag[192];\n    UnicodeSPrint (Diag, sizeof (Diag), L"UNIXNU-APP: entries=%u err=%a\\r\\n", (UINT32)Config.EntryCount, Config.Error);\n    gST->ConOut->OutputString (gST->ConOut, Diag);\n  }', 1)
               main.write_text(s)
+          if '  if (Host == UniXNUHostFirmware) {' in s:
+              s = s.replace('  if (Host == UniXNUHostFirmware) {\n    UniXNUConnectAll ();\n  }',
+                            '  UniXNUConnectAll ();', 1)
+              main.write_text(s)
+          cfgp = Path('UniXNU/package/UniXNUPkg/Library/UniXNULib/Config.c')
+          cs = cfgp.read_text()
+          fs_old = '    Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles);\n'
+          if fs_old in cs and 'UNIXNU-APP: fs handles' not in cs:
+              fs_new = fs_old + '    { CHAR16 VD[96]; UnicodeSPrint (VD, sizeof (VD), L"UNIXNU-APP: fs handles=%u\\r\\n", (UINT32)(EFI_ERROR (Status) ? 0 : Count)); gST->ConOut->OutputString (gST->ConOut, VD); }\n'
+              cs = cs.replace(fs_old, fs_new, 1)
+              cfgp.write_text(cs)
           app = Path('UniXNU/package/UniXNUPkg/Application/UniXNU/UniXNU.c')
           a = app.read_text()
           if 'UNIXNU-APP: run returned' not in a:
