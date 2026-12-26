@@ -90,7 +90,7 @@ jobs:
 
       - name: patch compiler flags for the runner's Xcode
         run: |
-          if echo 'int x;' | xcrun clang -Wno-unnecessary-virtual-specifier -x c -c - -o /dev/null 2>/dev/null; then
+          if echo 'int x;' | xcrun clang -Werror -Wno-unnecessary-virtual-specifier -x c -c - -o /dev/null 2>/dev/null; then
             echo "clang supports -Wno-unnecessary-virtual-specifier; no patch needed"
           else
             python3 UniXNU-jln/ci/patch-flags.py UniXNU UniXNU-jln UniXNU-qemu
