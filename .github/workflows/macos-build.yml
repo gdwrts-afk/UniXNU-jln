@@ -203,6 +203,11 @@ jobs:
               s = s.replace('  AddMemory ((VOID *)(UINTN)Dtb);',
                             '  gBS->InstallConfigurationTable (&gFdtTableGuid, (VOID *)(UINTN)Dtb);\n  AddMemory ((VOID *)(UINTN)Dtb);', 1)
               p.write_text(s)
+          inf = Path('uefi/Platforms/Xiaomi/shengPkg/Drivers/ShengBootMemoryDxe/ShengBootMemoryDxe.inf')
+          it = inf.read_text()
+          if 'gFdtTableGuid' not in it:
+              it = it.replace('gSiliciumEntryArgHobGuid', 'gFdtTableGuid                                 ## CONSUMES\n  gSiliciumEntryArgHobGuid', 1)
+              inf.write_text(it)
           print('patched ShengBootMemoryDxe FDT config table')
           PY
 
