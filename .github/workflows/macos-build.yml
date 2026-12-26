@@ -184,6 +184,10 @@ jobs:
               lbl_new = '    { VOID *Fdt = NULL; UINT64 Ini = 0, Ine = 0; INT32 Ch = -1; CONST VOID *Pr; INT32 Pl; if (!EFI_ERROR (EfiGetSystemConfigurationTable (&gFdtTableGuid, &Fdt)) && Fdt != NULL) { Ch = FdtPathOffset (Fdt, "/chosen"); if (Ch >= 0) { Pr = FdtGetProp (Fdt, Ch, "linux,initrd-start", &Pl); if (Pr != NULL && Pl == 4) Ini = Fdt32ToCpu (ReadUnaligned32 (Pr)); if (Pr != NULL && Pl == 8) Ini = Fdt64ToCpu (ReadUnaligned64 (Pr)); Pr = FdtGetProp (Fdt, Ch, "linux,initrd-end", &Pl); if (Pr != NULL && Pl == 4) Ine = Fdt32ToCpu (ReadUnaligned32 (Pr)); if (Pr != NULL && Pl == 8) Ine = Fdt64ToCpu (ReadUnaligned64 (Pr)); } } UnicodeSPrint (Label, sizeof (Label), L"built-in (chosen %d ini %lx-%lx)", Ch, Ini, Ine); }'
               if lbl_old in cs:
                   cs = cs.replace(lbl_old, lbl_new, 1)
+              nt_old = '      AsciiStrCpyS (Config->Notice, sizeof (Config->Notice), "no boot entry found");'
+              nt_new = '      AsciiSPrint (Config->Notice, sizeof (Config->Notice), "no boot entry found (fs %u)", (UINT32)Count);'
+              if nt_old in cs:
+                  cs = cs.replace(nt_old, nt_new, 1)
               cfgp.write_text(cs)
           app = Path('UniXNU/package/UniXNUPkg/Application/UniXNU/UniXNU.c')
           a = app.read_text()
