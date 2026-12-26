@@ -31,6 +31,7 @@ header_version = 2
 pagesize       = 4096
 base           = 0
 kernel_offset  = 0x8000
+ramdisk_offset = 0x81000000
 tags_offset    = 0x1e00000
 dtb            = "Resources/DTBs/jln.dtb"
 dtb_offset     = 0x1f00000
