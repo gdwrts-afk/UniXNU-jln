@@ -33,7 +33,12 @@ gMemoryDescriptor[] = {
   {"Removed Region",     0x60000000, 0x04900000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
   {"Rainbow",            0x64900000, 0x00400000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
   {"BootFail",           0x64D00000, 0x00001000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
-  {"DRAM 0x64D01000",    0x64D01000, 0x16AFF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  {"DRAM 0x64D01000",    0x64D01000, 0x0B2FF000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  // Huawei ABL loads the boot image's ramdisk at 0x70000000 (the same place it uses for
+  // Android), not at the header's ramdisk_addr. The FDT /chosen linux,initrd-start/end
+  // reports 0x70000000.., so reserve that window: the DXE allocator must not use it.
+  {"Ramdisk initrd",     0x70000000, 0x03800000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  {"DRAM 0x73800000",    0x73800000, 0x08000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
   // The boot image is loaded at 0x80000000 (kernel + appended DTB, 16 MiB) and
   // its ramdisk at 0x81000000 (the 56 MiB UniXNU payload volume). Reserve both
   // before the DXE allocator or DarwinBoot can write over the volume while the
