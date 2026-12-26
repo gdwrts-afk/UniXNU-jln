@@ -172,6 +172,14 @@ jobs:
               fs_new = fs_old + '    { CHAR16 VD[96]; UnicodeSPrint (VD, sizeof (VD), L"UNIXNU-APP: fs handles=%u\\r\\n", (UINT32)(EFI_ERROR (Status) ? 0 : Count)); gST->ConOut->OutputString (gST->ConOut, VD); }\n'
               cs = cs.replace(fs_old, fs_new, 1)
               cfgp.write_text(cs)
+          if 'built-in (chosen' not in cs:
+              cs = cs.replace('#include <Library/FdtLib.h>', '#include <Library/FdtLib.h>\n#include <Guid/Fdt.h>', 1)
+              cs = cs.replace('CHAR16                     Label[64];', 'CHAR16                     Label[192];', 1)
+              lbl_old = '    UnicodeSPrint (Label, sizeof (Label), L"built-in configuration");'
+              lbl_new = '    { VOID *Fdt = NULL; UINT64 Ini = 0, Ine = 0; INT32 Ch = -1; CONST VOID *Pr; INT32 Pl; if (!EFI_ERROR (EfiGetSystemConfigurationTable (&gFdtTableGuid, &Fdt)) && Fdt != NULL) { Ch = FdtPathOffset (Fdt, "/chosen"); if (Ch >= 0) { Pr = FdtGetProp (Fdt, Ch, "linux,initrd-start", &Pl); if (Pr != NULL && Pl == 4) Ini = Fdt32ToCpu (ReadUnaligned32 (Pr)); if (Pr != NULL && Pl == 8) Ini = Fdt64ToCpu (ReadUnaligned64 (Pr)); Pr = FdtGetProp (Fdt, Ch, "linux,initrd-end", &Pl); if (Pr != NULL && Pl == 4) Ine = Fdt32ToCpu (ReadUnaligned32 (Pr)); if (Pr != NULL && Pl == 8) Ine = Fdt64ToCpu (ReadUnaligned64 (Pr)); } } UnicodeSPrint (Label, sizeof (Label), L"built-in (chosen %d ini %lx-%lx)", Ch, Ini, Ine); }'
+              if lbl_old in cs:
+                  cs = cs.replace(lbl_old, lbl_new, 1)
+              cfgp.write_text(cs)
           app = Path('UniXNU/package/UniXNUPkg/Application/UniXNU/UniXNU.c')
           a = app.read_text()
           if 'UNIXNU-APP: run returned' not in a:
