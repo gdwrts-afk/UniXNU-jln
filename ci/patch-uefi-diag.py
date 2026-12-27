@@ -33,12 +33,12 @@ old = """  Handle = NULL;
                   );"""
 new = old + """
   {
+    STATIC UINT64 Dd[3];
     STATIC EFI_GUID DiagGuid = { 0x7A8F1C42, 0x3B5E, 0x4C2D, { 0x9A, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 } };
-    UINT64 Dd[3];
     Dd[0] = (UINT64)Status;
     Dd[1] = Start;
     Dd[2] = End;
-    gRT->SetVariable (L"UnixnuRamDisk", &DiagGuid, EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS, sizeof (Dd), Dd);
+    gBS->InstallConfigurationTable (&DiagGuid, Dd);
   }"""
 if old in s and 'UnixnuRamDisk' not in s:
     s = src.read_text()
