@@ -45,6 +45,19 @@ if old in s and 'UnixnuRamDisk' not in s:
     s = s.replace(old, new, 1)
     src.write_text(s)
 
+hi = """  Start = ReadCells (StartProp, StartLength / 4);
+  End   = ReadCells (EndProp, EndLength / 4);"""
+lo = hi + """
+  // CI: Huawei ABL reports its own fixed chosen initrd (0x70000000..0x70149b3a, not
+  // sector-aligned) instead of the boot image's ramdisk_addr/size; our ramdisk is
+  // loaded at the header address 0x81000000 (56 MiB, the reserved window).
+  Start = 0x81000000ULL;
+  End   = 0x73800000ULL;"""
+s = src.read_text()
+if hi in s and 'Start = 0x81000000ULL;' not in s:
+    s = s.replace(hi, lo, 1)
+    src.write_text(s)
+
 it = inf.read_text()
 if 'gFdtTableGuid' not in it:
     it = it.replace('gSiliciumEntryArgHobGuid', 'gFdtTableGuid                                 ## CONSUMES\n  gSiliciumEntryArgHobGuid', 1)
