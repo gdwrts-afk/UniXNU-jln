@@ -66,6 +66,19 @@ old = """  Handle = NULL;
 if 'AAAA0003' not in s and old in s:
     s = s.replace(old, old + '\n  mDiag[0] = 0xAAAA0003ULL;\n  mDiag[1] = (UINT64)Status;', 1)
 
+# 6. finer markers inside PublishInitrd
+if 'AAAA0010' not in s:
+    s = s.replace('  EFI_HANDLE  Handle;\n\n  Chosen = FdtPathOffset (Fdt, "/chosen");',
+                  '  EFI_HANDLE  Handle;\n\n  mDiag[0] = 0xAAAA0010ULL;\n  Chosen = FdtPathOffset (Fdt, "/chosen");', 1)
+if 'AAAA0011' not in s:
+    s = s.replace('  StartProp = FdtGetProp (Fdt, Chosen, "linux,initrd-start", &StartLength);',
+                  '  mDiag[0] = 0xAAAA0011ULL;\n  StartProp = FdtGetProp (Fdt, Chosen, "linux,initrd-start", &StartLength);', 1)
+if 'AAAA0012' not in s:
+    s = s.replace('  Start = ReadCells (StartProp, StartLength / 4);',
+                  '  mDiag[0] = 0xAAAA0012ULL;\n  Start = ReadCells (StartProp, StartLength / 4);', 1)
+if 'AAAA0014' not in s:
+    s = s.replace('  Handle = NULL;', '  mDiag[0] = 0xAAAA0014ULL;\n  Handle = NULL;', 1)
+
 src.write_text(s)
 
 it = inf.read_text()
