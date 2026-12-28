@@ -20,6 +20,10 @@ INF Binaries/spes/QcomPkg/Drivers/ULogDxe/ULogDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/NpaDxe/NpaDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/VcsDxe/VcsDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/ClockDxe/ClockDxe.inf
+INF Binaries/spes/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf
+INF Binaries/spes/QcomPkg/Drivers/TzDxe/ScmDxeLA.inf
+INF Binaries/spes/QcomPkg/Drivers/TzDxe/TzDxeLA.inf
+INF Binaries/spes/QcomPkg/Drivers/PILDxe/PILDxe.inf
 # Use Binary Version of these two Drivers to Make UFS work correct.
 INF Binaries/spes/MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
 INF Binaries/spes/MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
