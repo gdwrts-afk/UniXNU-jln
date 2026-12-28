@@ -126,6 +126,9 @@ jobs:
           # AES audit, so drop them under their new names as well
           t = t.replace('"build-arm-driver.py SoftwareAES",\n', '')
           t = t.replace('"build-software-aes-bindings.py",\n', '')
+          # newer qemu board roots include FairPlayIOKit, which the pinned fork core (4c2564f2) cannot
+          # prelink (a KASLR site targets a non-export kernel address); the CI lab does not need it
+          t = t.replace('"com.apple.driver.FairPlayIOKit",\n', '')
           t = t.replace('kits/NativePrelink', 'kits/XnuPrelink')
           t = t.replace('panic_screen = true', 'panic_screen = false  # CI lab: entry-probe addresses differ')
           board.write_text(t)
