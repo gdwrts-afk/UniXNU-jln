@@ -20,8 +20,6 @@ INF Binaries/spes/QcomPkg/Drivers/ULogDxe/ULogDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/NpaDxe/NpaDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/VcsDxe/VcsDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/ClockDxe/ClockDxe.inf
-INF Binaries/spes/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf
-INF Binaries/spes/QcomPkg/Drivers/TzDxe/ScmDxeLA.inf
 # Use Binary Version of these two Drivers to Make UFS work correct.
 INF Binaries/spes/MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
 INF Binaries/spes/MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
@@ -29,13 +27,11 @@ INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/SdccDxe/SdccDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/UFSDxe/UFSDxe.inf
 INF FatPkg/EnhancedFatDxe/Fat.inf
-INF Binaries/spes/QcomPkg/Drivers/TzDxe/TzDxeLA.inf
 INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/TLMMDxe/TLMMDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/SPMIDxe/SPMIDxe.inf
 INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/PmicDxe/PmicDxeLa.inf
-INF Binaries/spes/QcomPkg/Drivers/PILDxe/PILDxe.inf
 INF MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.inf
 INF MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf
 INF EmbeddedPkg/EmbeddedMonotonicCounter/EmbeddedMonotonicCounter.inf
