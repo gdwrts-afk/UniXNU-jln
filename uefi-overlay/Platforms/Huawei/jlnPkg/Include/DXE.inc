@@ -29,6 +29,10 @@ INF shengPkg/Drivers/ShengBootMemoryDxe/ShengBootMemoryDxe.inf
 INF DarwinBootPkg/Driver/DarwinBoot.inf
 
 # Qcom SM6225 stack (spes binaries, same SoC as jln): UFS block device + FAT.
+INF Binaries/spes/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf
+INF Binaries/spes/QcomPkg/Drivers/TzDxe/ScmDxeLA.inf
+INF Binaries/spes/QcomPkg/Drivers/TzDxe/TzDxeLA.inf
+INF Binaries/spes/QcomPkg/Drivers/PILDxe/PILDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/ChipInfoDxe/ChipInfoDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/GLinkDxe/GLinkDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/SmemDxe/SmemDxe.inf
