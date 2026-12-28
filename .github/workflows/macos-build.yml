@@ -59,6 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: xVanTuring/UniXNU-qemu
+          ref: 03c4080f61a362446976940f555aa921be7e2855
           path: UniXNU-qemu
           submodules: false
 
@@ -121,6 +122,10 @@ jobs:
           t = board.read_text()
           t = t.replace('"build-native-aes-bindings.py",\n', '')
           t = t.replace('"build-arm-driver.py NativeAES",\n', '')
+          # the qemu board repo renamed the native-AES entries (2026-12-28): the CI lab has no
+          # AES audit, so drop them under their new names as well
+          t = t.replace('"build-arm-driver.py SoftwareAES",\n', '')
+          t = t.replace('"build-software-aes-bindings.py",\n', '')
           t = t.replace('kits/NativePrelink', 'kits/XnuPrelink')
           t = t.replace('panic_screen = true', 'panic_screen = false  # CI lab: entry-probe addresses differ')
           board.write_text(t)
