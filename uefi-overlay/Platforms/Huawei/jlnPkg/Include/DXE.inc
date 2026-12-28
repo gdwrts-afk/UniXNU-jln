@@ -34,8 +34,6 @@ INF Binaries/spes/QcomPkg/Drivers/GLinkDxe/GLinkDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/SmemDxe/SmemDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/ULogDxe/ULogDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/NpaDxe/NpaDxe.inf
-INF Binaries/spes/QcomPkg/Drivers/TzDxe/ScmDxeLA.inf
-INF Binaries/spes/QcomPkg/Drivers/TzDxe/TzDxeLA.inf
 # Use Binary Version of these two Drivers to Make UFS work correct.
 INF Binaries/spes/MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
 INF Binaries/spes/MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
@@ -59,8 +57,6 @@ INF Binaries/spes/QcomPkg/Drivers/HashDxe/HashDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/CipherDxe/CipherDxe.inf
 INF Binaries/spes/QcomPkg/Drivers/MacDxe/MacDxe.inf
 INF Binaries/spes/QcomPkg/SocPkg/DivarPkg/Drivers/RNGDxe/RngDxe.inf
-INF Binaries/spes/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf
-INF Binaries/spes/QcomPkg/Drivers/PILDxe/PILDxe.inf
 
 # ABL leaves the panel scanning out cont_splash_region; this driver publishes
 # that buffer as the GOP. No vendor display driver is needed.
