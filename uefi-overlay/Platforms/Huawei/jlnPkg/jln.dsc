@@ -70,9 +70,13 @@
   # Platform PEI
   #
   gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"
-  # The JLN-AL00 ABL is a Linux loader, not the stock DXE firmware: it leaves
-  # no scheduler/FV HOBs for PlatformPeim to consume.
-  gQcomPkgTokenSpaceGuid.PcdBuildXblHobs|FALSE
+  # The Qcom drivers (EnvDxe, UFSDxe, ClockDxe, ...) look up the XBL HOBs that
+  # BuildXblHobs publishes: gEfiInfoBlkHobGuid, gEfiShimLibraryHobGuid and
+  # gEfiProdmodeHobGuid (see their GUIDs in the spes binaries). Those three are
+  # built unconditionally; the scheduler / FV-list / DTB-extension HOBs are only
+  # built when the memory map has an "FD Reserved" region whose code is scanned,
+  # and the jln map does not name one, so GetXblHobAddresses returns at once.
+  gQcomPkgTokenSpaceGuid.PcdBuildXblHobs|TRUE
 
 [LibraryClasses]
   #
