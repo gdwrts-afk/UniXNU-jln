@@ -274,9 +274,7 @@ kernel_args = [
   # The touch controller (package/TouchProbe.cpp: Himax HX83102E on QUP SE0 SPI, the firmware loaded from the kernel): every
   # stage up to reading reports and publishing them to NativeHidInput. Bits 8 and up: scripted home screen strokes once frames flow,
   # for runs nobody watches (10245 = stage 5 and 40 strokes, about 72 s; 5 = none).
-  "tb128fu-touch=10245",
   # Ask both CPU frequency domains for their top level (CpuFreq.c).
-  "tb128fu-cpufreq=1",
   # The display as on UniXNU-qemu: IOMobileGraphicsFamily loaded from bsd_init, NativeLegacyDisplay on the firmware frame
   # buffer as the system display (phase 4), CPU presentation, the key store stand-in (liveactivitiesd's Keybag needs
   # AppleKeyStore, or SpringBoard waits on chronod forever) and the HID input with a Home button.
