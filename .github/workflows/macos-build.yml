@@ -336,9 +336,7 @@ jobs:
             --output "$PWD/out/jln/boot/boot-jln.img" || true
 
           if [ "${{ inputs.upload_userdata }}" = "true" ]; then
-            ./unixnu build userdata -D ../UniXNU-jln \
-              --root-policy OS="$TREE/build/verified-root-os/manifest.bin" \
-              --root-policy SystemOS="$TREE/build/verified-root-systemos/manifest.bin" || true
+            ./unixnu build userdata -D ../UniXNU-jln || true
           fi
 
       - name: collect outputs
@@ -348,7 +346,6 @@ jobs:
           cp UniXNU/out/jln/kernel/kernel.macho artifacts/ 2>/dev/null || true
           cp UniXNU/out/jln/payload/payload.img artifacts/ 2>/dev/null || true
           cp UniXNU/out/jln/boot/boot*.img artifacts/ 2>/dev/null || true
-          cp UniXNU/out/jln/userdata/*.img artifacts/ 2>/dev/null || true
           cp UniXNU/out/jln/package.manifest.json artifacts/ 2>/dev/null || true
           cp uefi/Build/jlnPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd artifacts/ 2>/dev/null || true
           ls -la artifacts
@@ -360,3 +357,55 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
           path: artifacts/*
+
+      - name: split userdata for upload
+        if: always()
+        run: |
+          set -euo pipefail
+          IMG=$(ls UniXNU/out/jln/userdata/*.img 2>/dev/null | head -1 || true)
+          if [ -z "$IMG" ]; then echo "no userdata image"; exit 0; fi
+          mkdir -p udparts
+          split -b 1800M "$IMG" udparts/part-
+          ls -la udparts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jln-userdata-1
+          retention-days: 7
+          if-no-files-found: ignore
+          path: udparts/part-aa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jln-userdata-2
+          retention-days: 7
+          if-no-files-found: ignore
+          path: udparts/part-ab
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jln-userdata-3
+          retention-days: 7
+          if-no-files-found: ignore
+          path: udparts/part-ac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jln-userdata-4
+          retention-days: 7
+          if-no-files-found: ignore
+          path: udparts/part-ad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jln-userdata-5
+          retention-days: 7
+          if-no-files-found: ignore
+          path: udparts/part-ae
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jln-userdata-6
+          retention-days: 7
+          if-no-files-found: ignore
+          path: udparts/part-af
