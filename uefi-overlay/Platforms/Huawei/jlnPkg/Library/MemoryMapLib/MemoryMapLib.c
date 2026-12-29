@@ -57,7 +57,7 @@ gMemoryDescriptor[] = {
   {"TCSR_TCSR_REGS",     0x003C0000, 0x00040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   // Qcom UFS/TZ drivers access 0x10A0000 (TZ log / shared buffer); the map
   // previously had a hole there, which turned into a translation fault.
-  {"TZ Shared",          0x010A0000, 0x00400000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"TZ Shared",          0x010A0000, 0x00360000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"TLMM_NORTH",         0x00400000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"TLMM_WEST",          0x00500000, 0x00300000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
   {"TLMM_SOUTH",         0x00900000, 0x00300000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
