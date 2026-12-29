@@ -219,6 +219,9 @@ kernel_args = [
   # is published, over the first 64 MiB of userdata in 128 KiB commands and 512 spread 4 KiB ones (the boot log's [ufs] rows,
   # with the link's gear and lanes and the controller's clocks).
   "native-ufs-root=1",
+  # Publish the OS/SystemOS windows from the SHNGROOT manifest without the signed VerifiedRoot envelopes
+  # (the CI has no owner-signed manifests for jln yet).
+  "native-ufs-root-noverify=1",
   "native-ufs-diagnostics=2",
   # The Data seed is larger than 2 GiB, so changed pages go through the store window after the root image.
   "sheng-data-persist=2",
