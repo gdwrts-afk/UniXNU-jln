@@ -242,6 +242,43 @@ jobs:
           head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/touch/Himax_firmware.bin
           head -c 256 /dev/zero > out/jln/tree/.cache/firmware/gpu/a610_zap.elf
           head -c 4096 /dev/zero > out/jln/tree/.cache/firmware/gpu/a630_sqe.fw
+          # diagnostic breadcrumbs in the NativeUfs driver (Tb128fuUfs) so the boot page shows where it stalls
+          python3 - <<'PYNUFS'
+          from pathlib import Path
+          import glob
+          cands = glob.glob('out/jln/tree/**/NativeUfs.cpp', recursive=True) + glob.glob('out/jln/tree/**/drivers/Tb128fuUfs/NativeUfs.cpp', recursive=True)
+          if not cands:
+              print('NUFS instrumentation: NativeUfs.cpp not found')
+          else:
+              path = Path(cands[0])
+              src = path.read_text()
+              def add(old, new):
+                  global src
+                  if old in src:
+                      src = src.replace(old, new, 1)
+                      print('NUFS patch applied:', old.strip()[:50])
+                  else:
+                      print('NUFS patch anchor missing:', old.strip()[:50])
+              add('bool NativeUfs::start (IOService *provider)\n{\n',
+                  'bool NativeUfs::start (IOService *provider)\n{\n  IOLog("NUFSDBG start enter\n");\n')
+              add('void NativeUfs::inspect (void)\n{\n',
+                  'void NativeUfs::inspect (void)\n{\n  IOLog("NUFSDBG inspect enter\n");\n')
+              add('  uintptr_t memPhy = mapPhys (GCC_BASE + GCC_UFS_MEM_PHY_BLOCK, 0x1000, memPhyMap);\n',
+                  '  uintptr_t memPhy = mapPhys (GCC_BASE + GCC_UFS_MEM_PHY_BLOCK, 0x1000, memPhyMap);\n  IOLog("NUFSDBG inspect mapped gcc=%p memphy=%p\n", (void *)gcc, (void *)memPhy);\n')
+              add('static bool hostBringUp (const char **why)\n{\n',
+                  'static bool hostBringUp (const char **why)\n{\n  IOLog("NUFSDBG bringup enter\n");\n')
+              add('  gRootDiagnostic.stage = "DMA allocation";\n',
+                  '  IOLog("NUFSDBG bringup controller mapped hc=%p\n", (void *)gHost.hc);\n  gRootDiagnostic.stage = "DMA allocation";\n')
+              add('  gHost.phys = gHost.dma->getPhysicalSegment (0, &contiguous, kIOMemoryMapperNone);\n',
+                  '  gHost.phys = gHost.dma->getPhysicalSegment (0, &contiguous, kIOMemoryMapperNone);\n  IOLog("NUFSDBG bringup dma virt=%p phys=%llx\n", (void *)gHost.virt, (unsigned long long)gHost.phys);\n')
+              add('  gRootDiagnostic.stage = "SMMU and request list";\n',
+                  '  IOLog("NUFSDBG bringup before smmu/stop\n");\n  gRootDiagnostic.stage = "SMMU and request list";\n')
+              add('  if (!hostStartQueue (why)) return false;\n',
+                  '  IOLog("NUFSDBG bringup after smmu/stop, before startqueue\n");\n  if (!hostStartQueue (why)) return false;\n  IOLog("NUFSDBG bringup queue started\n");\n')
+              add('  if (hostNop () != kIOReturnSuccess) {\n',
+                  '  IOLog("NUFSDBG bringup before NOP\n");\n  if (hostNop () != kIOReturnSuccess) {\n')
+              path.write_text(src)
+          PYNUFS
           # the target root volumes (owner-data fixture / verified-root policy inputs): extract the OS DMGs from the IPSW
           ./unixnu ipsw fetch -D ../UniXNU-jln OS Cryptex1,SystemOS
           TV="$PWD/out/jln/tree/.cache/firmware/target-volumes"
