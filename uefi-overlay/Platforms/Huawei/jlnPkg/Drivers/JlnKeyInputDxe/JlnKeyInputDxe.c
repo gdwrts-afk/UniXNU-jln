@@ -158,6 +158,52 @@ Poll (
   }
 }
 
+// The QCOM UEFI stack leaves the UFS stream (0x100) mapped to a context bank (SMR 0x80000100,
+// S2CR 0x2, bypass) in the APPS SMMU.  XNU's NativeUfs planner only reuses an existing mapping
+// when it is on the bank it picks from the top, so it stops with "conflicting UFS stream mapping".
+// Clear the UFS stream's SMR/S2CR at ExitBootServices so the kernel can plan its own.
+#define JLN_APPS_SMMU_BASE  0x0C600000UL
+#define JLN_SMMU_SMR(n)     (JLN_APPS_SMMU_BASE + 0x800 + 4 * (n))
+#define JLN_SMMU_S2CR(n)    (JLN_APPS_SMMU_BASE + 0xC00 + 4 * (n))
+#define JLN_UFS_STREAM      0x0100U
+
+STATIC
+VOID
+JlnClearUfsSmmu (
+  VOID
+  )
+{
+  volatile UINT32  *Idr0;
+  UINT32           Groups;
+  UINT32           Index;
+
+  Idr0   = (volatile UINT32 *)(UINTN)(JLN_APPS_SMMU_BASE + 0x20);
+  Groups = *Idr0 & 0xFFU;
+  if (Groups > 128) {
+    Groups = 128;
+  }
+  for (Index = 0; Index < Groups; Index++) {
+    volatile UINT32  *Smr;
+    volatile UINT32  *S2cr;
+    UINT32           SmrValue;
+    UINT32           Mask;
+
+    Smr      = (volatile UINT32 *)(UINTN)JLN_SMMU_SMR (Index);
+    S2cr     = (volatile UINT32 *)(UINTN)JLN_SMMU_S2CR (Index);
+    SmrValue = *Smr;
+    if ((SmrValue & 0x80000000U) == 0) {
+      continue;
+    }
+    Mask = (SmrValue >> 16) & 0x7FFFU;
+    if (((SmrValue ^ JLN_UFS_STREAM) & 0xFFFFU & ~Mask) == 0) {
+      *Smr  = 0;
+      *S2cr = 0;
+      DEBUG ((DEBUG_INFO, "JlnKeyInputDxe: cleared UFS SMMU stream group %u\n", Index));
+    }
+  }
+  MemoryFence ();
+}
+
 STATIC
 VOID
 EFIAPI
@@ -167,6 +213,7 @@ OnExitBootServices (
   )
 {
   gBS->SetTimer (mTimer, TimerCancel, 0);
+  JlnClearUfsSmmu ();
 }
 
 // The console stack only splits the input devices named in the ConIn variable (ConPlatformDxe), so this device has to be listed there
