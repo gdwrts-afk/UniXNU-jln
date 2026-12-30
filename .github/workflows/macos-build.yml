@@ -376,6 +376,12 @@ jobs:
             ./unixnu build userdata -D ../UniXNU-jln || true
           fi
 
+      - name: dump archive build logs on failure
+        if: failure()
+        run: |
+          for f in UniXNU/out/jln/logs/archive-06-build-arm-driver.log UniXNU/out/jln/logs/*.log; do
+            if [ -f "$f" ]; then echo "=== $f"; tail -n 250 "$f"; fi
+          done
       - name: collect outputs
         if: always()
         run: |
