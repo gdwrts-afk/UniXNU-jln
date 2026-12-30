@@ -278,6 +278,46 @@ jobs:
           mkdir -p out/jln/tree/build/storage-abi
           cp out/qemu/tree/build/storage-abi/interface-audit.json out/jln/tree/build/storage-abi/interface-audit.json
 
+          TREE="$PWD/out/jln/tree"
+          cd "$TREE"
+          if [ ! -d build/owner-data-fixture ]; then
+            python3 scripts/prepare-owner-data-fixture.py --output build/owner-data-fixture
+            python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'drivers/DarwinBoot/Test')
+          import packed_ramdisk
+          from pathlib import Path
+          packed_ramdisk.pack(Path('build/owner-data-fixture/owner-data-32.cdr'),
+                              Path('build/owner-data-fixture/owner-data-32.dbr'))
+          PY
+            python3 scripts/seed-data-grow.py --gib 8 build/owner-data-fixture/owner-data-32.dbr \
+              build/owner-data-fixture/owner-data-8g.dbr
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          seed = json.loads(Path('build/owner-data-fixture/seed.json').read_text())
+          uuid = seed['volume_uuid'].upper()
+          print('owner-data seed volume UUID', uuid)
+          cfg = Path('../.config')
+          s = cfg.read_text()
+          import re
+          s2 = re.sub(r'CONFIG_XNU_OWNER_DATA_VOLUME_UUID="[^"]*"',
+                      'CONFIG_XNU_OWNER_DATA_VOLUME_UUID="%s"' % uuid, s)
+          if s2 != s:
+              cfg.write_text(s2)
+              print('patched out/jln/.config with the built seed UUID')
+          import os
+          dcfg = Path(os.environ['GITHUB_WORKSPACE']) / 'UniXNU-jln/configs/jln_defconfig'
+          if dcfg.is_file():
+              d = dcfg.read_text()
+              d2 = re.sub(r'CONFIG_XNU_OWNER_DATA_VOLUME_UUID="[^"]*"',
+                          'CONFIG_XNU_OWNER_DATA_VOLUME_UUID="%s"' % uuid, d)
+              if d2 != d:
+                  dcfg.write_text(d2)
+                  print('patched jln_defconfig with the built seed UUID')
+          PY
+          cd "$GITHUB_WORKSPACE/UniXNU"
           # phase 1: link the kernel without the display archive (it reads the previous kernel.macho)
           cp out/jln/.config out/jln/.config.full
           python3 - <<'PY'
@@ -307,19 +347,6 @@ jobs:
 
           TREE="$PWD/out/jln/tree"
           cd "$TREE"
-          if [ ! -d build/owner-data-fixture ]; then
-            python3 scripts/prepare-owner-data-fixture.py --output build/owner-data-fixture
-            python3 - <<'PY'
-          import sys
-          sys.path.insert(0, 'drivers/DarwinBoot/Test')
-          import packed_ramdisk
-          from pathlib import Path
-          packed_ramdisk.pack(Path('build/owner-data-fixture/owner-data-32.cdr'),
-                              Path('build/owner-data-fixture/owner-data-32.dbr'))
-          PY
-            python3 scripts/seed-data-grow.py --gib 8 build/owner-data-fixture/owner-data-32.dbr \
-              build/owner-data-fixture/owner-data-8g.dbr
-          fi
           mkdir -p refer
           if [ ! -f refer/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw ]; then
             curl -L --retry 3 --fail -o refer/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw \
