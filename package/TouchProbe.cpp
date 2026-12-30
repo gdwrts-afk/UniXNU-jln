@@ -37,6 +37,8 @@ volatile uint32_t native_touch_loop_step;
 volatile unsigned native_touch_stage_req;
 volatile uint32_t native_touch_stage_done, native_touch_step, native_touch_frames, native_touch_valid, native_touch_contacts;
 volatile int native_touch_error;
+volatile int native_touch_raw;
+char native_touch_raw_rows[2][120];
 volatile int native_touch_last_x = -1, native_touch_last_y = -1;
 // Finished strokes for the UFS log (BootLog.c [touch]): {start ms, duration ms, first x, first y, last x, last y, frames} in
 // tenths of a panel pixel, and the extent every contact reached {min x, max x, min y, max y}.
@@ -386,12 +388,36 @@ void publish(unsigned count, const hx_point *p) {
 }
 }  // namespace
 
+// jln raw SPI probe (Huawei THP / chip unknown): reset, then read raw bytes in SPI modes 0 and 3.
+static void rawProbe(Session &s) {
+    static const unsigned modes[2] = {0, 3};
+    char *dst = native_touch_raw_rows[0];
+    int at = snprintf(dst, 120, "RAW");
+    for (unsigned mi = 0; mi < 2 && at < 80; ++mi) {
+        geni_spi_setup(&s.spi, (modes[mi] & 1 ? GENI_SPI_CPHA : 0) | (modes[mi] & 2 ? GENI_SPI_CPOL : 0), 0);
+        busReset(&s, 0); IODelay(3000);
+        busReset(&s, 1); IODelay(8000);
+        at += snprintf(dst + at, 120 - at, " M%u", modes[mi]);
+        for (unsigned k = 0; k < 3 && at < 105; ++k) {
+            uint8_t tx[8] = {0}, rx[8] = {0};
+            if (k == 1) tx[0] = 0xF2;
+            if (k == 2) tx[0] = 0xFF;
+            int rc = busXfer(&s, tx, rx, sizeof tx);
+            at += snprintf(dst + at, 120 - at, " %02x%02x%02x%02x%s%d",
+                           rx[0], rx[1], rx[2], rx[3], rc ? "/r" : "/", rc ? rc : 0);
+        }
+    }
+    native_touch_raw_rows[1][0] = 0;
+}
+
 static void touchThread(void *, wait_result_t) {
     Session *s = static_cast<Session *>(IOMallocType(Session));
     if (!s) {fail(0, -12); return;}
     bzero(s, sizeof *s);
     s->loopRc = 99;
     unsigned stage = native_touch_stage_req, hz = TB_SPI_DEFAULT_HZ;
+    unsigned rawArg = 0;
+    native_touch_raw = (PE_parse_boot_argn("jln-touch-raw", &rawArg, sizeof rawArg) && rawArg) ? 1 : 0;
     PE_parse_boot_argn("tb128fu-touch-hz", &hz, sizeof hz);
     if (hz < 100000 || hz > TB_SPI_MAX_HZ) hz = TB_SPI_DEFAULT_HZ;
     do {
@@ -414,6 +440,7 @@ static void touchThread(void *, wait_result_t) {
         s->bus = (struct hx_bus){s, busXfer, busReset, ioDelayUs, busSleepMs};
         s->chip.bus = &s->bus; s->chip.tx = s->tx; s->chip.rx = s->rx;
         mark(*s, 7);
+        if (native_touch_raw) { rawProbe(*s); native_touch_stage_done = 3; break; }
         int r = hx_identify(&s->chip);
         if (r) {fail(7, r); break;}
         native_touch_stage_done = 3;
@@ -466,6 +493,9 @@ static void touchThread(void *, wait_result_t) {
         }
     } while (0);
     rows(*s);
+    if (native_touch_raw) {
+        snprintf(native_touch_rows[0], sizeof native_touch_rows[0], "%s", native_touch_raw_rows[0]);
+    }
 }
 
 // Scripted strokes for runs nobody watches (tb128fu-touch bits 8 and up: their count). Once the GPU hand-off has completed frames
