@@ -213,7 +213,6 @@ kernel_args = [
   "armcpu-timer-intid=19",
   "sheng-pmgr=2",
   "-no_slto_panic",
-  "ml-timeout-lock-panic-scale=40",
   # Publish the OS/SystemOS windows through the verified block path. The signed envelopes come from
   # the userdata policy directory; diagnostics turn a refused policy into a screen report. 2 also times READ(10), before the root
   # is published, over the first 64 MiB of userdata in 128 KiB commands and 512 spread 4 KiB ones (the boot log's [ufs] rows,
@@ -238,6 +237,8 @@ kernel_args = [
   # the DDR clock at its maximum, starts the GPU at 785 MHz and lets a load governor move it between 320 and 1114.8 MHz
   # (tb128fu-040: compositor frames of 170 to 350 ms at 320 MHz; tb128fu-042, fixed at 785 MHz: 136 ms).
   "tb128fu-gpu=9",
+  "tb128fu-touch=3",
+  "jln-touch-raw=1",
   # The GPU addon of the payload (make-gpu-addon.py --publish: the Metal plugin, Turnip, adrenoprobed) written into the Data
   # volume and mounted before launchd starts (patches/xnu/zzy-native-gpu-addon-mount.patch); the name is UniXNU-sheng's.
   "sheng-gpu-addon=1",
