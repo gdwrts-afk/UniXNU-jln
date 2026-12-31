@@ -395,20 +395,20 @@ void publish(unsigned count, const hx_point *p) {
 //                 then read 8 bytes @ 0x1F64E (the trim table starts at r_buf[2])
 //   registers   : phase 1 [0x7F, (addr>>15)&0xFF, (addr>>7)&0xFF]; read [addr&0x7F] + dummy,
 //                 write [(addr&0x7F)|0x80, value];  frame: write 0x20 then read
-static int nvtWrite(Session &s, uint32_t addr, uint8_t value) {
+static int nvtWrite(Session *s, uint32_t addr, uint8_t value) {
     uint8_t a[3] = {0x7F, (uint8_t)((addr >> 15) & 0xFF), (uint8_t)((addr >> 7) & 0xFF)};
-    int rc = busXfer(&s, a, NULL, 3);
+    int rc = busXfer(s, a, NULL, 3);
     uint8_t w[2] = {(uint8_t)((addr & 0x7F) | 0x80), value};
-    int rc2 = busXfer(&s, w, NULL, 2);
+    int rc2 = busXfer(s, w, NULL, 2);
     return rc ? rc : rc2;
 }
-static int nvtRead(Session &s, uint32_t addr, uint8_t *out, unsigned len) {
+static int nvtRead(Session *s, uint32_t addr, uint8_t *out, unsigned len) {
     uint8_t a[3] = {0x7F, (uint8_t)((addr >> 15) & 0xFF), (uint8_t)((addr >> 7) & 0xFF)};
-    int rc = busXfer(&s, a, NULL, 3);
+    int rc = busXfer(s, a, NULL, 3);
     uint8_t txb[16] = {0};
     if (len > sizeof txb) len = sizeof txb;
     txb[0] = (uint8_t)(addr & 0x7F);
-    int rc2 = busXfer(&s, txb, out, len);
+    int rc2 = busXfer(s, txb, out, len);
     return rc ? rc : rc2;
 }
 static void rawProbe(Session &s) {
