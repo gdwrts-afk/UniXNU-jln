@@ -388,36 +388,78 @@ void publish(unsigned count, const hx_point *p) {
 }
 }  // namespace
 
-// jln touch: Novatek NT36672C over Huawei THP (SPI mode 0), protocol from the Huawei kernel source
+// jln touch: Novatek NT36672C over Huawei THP (SPI mode 0), from the Huawei JLN kernel source
 // (drivers/devkit/tpkit/hostprocessing/novatek_thp.c):
-//   register read : write [0x7F, (addr>>15)&0xFF, (addr>>7)&0xFF], then [addr & 0x7F] and read N bytes
-//   register write: write [0x7F, hi, lo], then [(addr & 0x7F) | 0x80, value]
-//   sw reset      : 0x3F0FE = 0xAA ; chip version trim: 8 bytes @0x1F64E ; frame: write 0x20 then read
+//   reset/timing: reset LOW, write sw-reset-idle 0xAA to 0x3F0FE while LOW, reset HIGH, 1 ms
+//   chip check  : retry 5x: write 0x69 (bootloader reset) and 0xAA (sw reset idle) to 0x3F0FE,
+//                 then read 8 bytes @ 0x1F64E (the trim table starts at r_buf[2])
+//   registers   : phase 1 [0x7F, (addr>>15)&0xFF, (addr>>7)&0xFF]; read [addr&0x7F] + dummy,
+//                 write [(addr&0x7F)|0x80, value];  frame: write 0x20 then read
+static int nvtWrite(Session &s, uint32_t addr, uint8_t value) {
+    uint8_t a[3] = {0x7F, (uint8_t)((addr >> 15) & 0xFF), (uint8_t)((addr >> 7) & 0xFF)};
+    int rc = busXfer(&s, a, NULL, 3);
+    uint8_t w[2] = {(uint8_t)((addr & 0x7F) | 0x80), value};
+    int rc2 = busXfer(&s, w, NULL, 2);
+    return rc ? rc : rc2;
+}
+static int nvtRead(Session &s, uint32_t addr, uint8_t *out, unsigned len) {
+    uint8_t a[3] = {0x7F, (uint8_t)((addr >> 15) & 0xFF), (uint8_t)((addr >> 7) & 0xFF)};
+    int rc = busXfer(&s, a, NULL, 3);
+    uint8_t txb[16] = {0};
+    if (len > sizeof txb) len = sizeof txb;
+    txb[0] = (uint8_t)(addr & 0x7F);
+    int rc2 = busXfer(&s, txb, out, len);
+    return rc ? rc : rc2;
+}
 static void rawProbe(Session &s) {
     char *dst = native_touch_raw_rows[0];
+    uint8_t r[8] = {0};
     geni_spi_setup(&s.spi, 0, 0);   // SPI mode 0 (jln huawei-thp dtsi: spi-mode = 0)
-    busReset(&s, 1); IODelay(1000);
+    // timing_work: reset LOW -> sw reset idle while LOW -> reset HIGH -> 1 ms
     busReset(&s, 0); IODelay(1000);
-    busReset(&s, 1); IODelay(2000);
-    uint8_t a[8] = {0}, r[8] = {0};
-    a[0] = 0x7F; a[1] = (0x3F0FE >> 15) & 0xFF; a[2] = (0x3F0FE >> 7) & 0xFF;
-    int rc1 = busXfer(&s, a, NULL, 3);
-    a[0] = (uint8_t)((0x3F0FE & 0x7F) | 0x80); a[1] = 0xAA;
-    int rc2 = busXfer(&s, a, NULL, 2);
-    IODelay(10000);
-    a[0] = 0x7F; a[1] = (0x1F64E >> 15) & 0xFF; a[2] = (0x1F64E >> 7) & 0xFF;
-    int rc3 = busXfer(&s, a, NULL, 3);
-    a[0] = (uint8_t)(0x1F64E & 0x7F);
-    int rc4 = busXfer(&s, a, r, 8);
-    int at = snprintf(dst, 120, "NVT id");
-    for (unsigned i = 0; i < 8; ++i) at += snprintf(dst + at, 120 - at, " %02x", r[i]);
-    at += snprintf(dst + at, 120 - at, " rc%d/%d/%d/%d", rc1, rc2, rc3, rc4);
+    nvtWrite(&s, 0x3F0FE, 0xAA);
+    busReset(&s, 1); IODelay(1000);
+    int at = snprintf(dst, 120, "NVT");
+    for (unsigned retry = 0; retry < 5; ++retry) {
+        nvtWrite(&s, 0x3F0FE, 0x69);
+        IODelay(10000);
+        nvtWrite(&s, 0x3F0FE, 0xAA);
+        IODelay(10000);
+        nvtRead(&s, 0x1F64E, r, 8);
+        bool any = false;
+        for (unsigned i = 0; i < 8; ++i) if (r[i]) any = true;
+        if (any) { at += snprintf(dst + at, 120 - at, " try%u", retry); break; }
+    }
+    {
+        bool any = false;
+        for (unsigned i = 0; i < 8; ++i) if (r[i]) any = true;
+        if (!any) {
+            // retry the same check in SPI mode 3 (the synaptics node in the DT uses it; cheap to test)
+            at += snprintf(dst + at, 120 - at, " m3");
+            geni_spi_setup(&s.spi, GENI_SPI_CPHA | GENI_SPI_CPOL, 0);
+            busReset(&s, 0); IODelay(1000);
+            nvtWrite(&s, 0x3F0FE, 0xAA);
+            busReset(&s, 1); IODelay(1000);
+            for (unsigned retry = 0; retry < 3; ++retry) {
+                nvtWrite(&s, 0x3F0FE, 0x69);
+                IODelay(10000);
+                nvtWrite(&s, 0x3F0FE, 0xAA);
+                IODelay(10000);
+                nvtRead(&s, 0x1F64E, r, 8);
+                bool got = false;
+                for (unsigned i = 0; i < 8; ++i) if (r[i]) got = true;
+                if (got) { at += snprintf(dst + at, 120 - at, " try%u", retry); break; }
+            }
+        }
+    }
+    for (unsigned i = 0; i < 8 && at < 100; ++i) at += snprintf(dst + at, 120 - at, " %02x", r[i]);
+    // frame read: write 0x20 then read 8
     uint8_t f[8] = {0}, fc[8] = {0};
     fc[0] = 0x20;
-    int rc5 = busXfer(&s, fc, f, 8);
+    int rc = busXfer(&s, fc, f, 8);
     at += snprintf(dst + at, 120 - at, " fr");
-    for (unsigned i = 0; i < 8 && at < 104; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
-    at += snprintf(dst + at, 120 - at, " rc%d", rc5);
+    for (unsigned i = 0; i < 8 && at < 112; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
+    at += snprintf(dst + at, 120 - at, " rc%d", rc);
     native_touch_raw_rows[1][0] = 0;
     snprintf(native_touch_rows[0], sizeof native_touch_rows[0], "%s", native_touch_raw_rows[0]);
 }
