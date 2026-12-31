@@ -388,78 +388,52 @@ void publish(unsigned count, const hx_point *p) {
 }
 }  // namespace
 
-// jln touch: Novatek NT36672C over Huawei THP (SPI mode 0), from the Huawei JLN kernel source
-// (drivers/devkit/tpkit/hostprocessing/novatek_thp.c):
-//   reset/timing: reset LOW, write sw-reset-idle 0xAA to 0x3F0FE while LOW, reset HIGH, 1 ms
-//   chip check  : retry 5x: write 0x69 (bootloader reset) and 0xAA (sw reset idle) to 0x3F0FE,
-//                 then read 8 bytes @ 0x1F64E (the trim table starts at r_buf[2])
-//   registers   : phase 1 [0x7F, (addr>>15)&0xFF, (addr>>7)&0xFF]; read [addr&0x7F] + dummy,
-//                 write [(addr&0x7F)|0x80, value];  frame: write 0x20 then read
-static int nvtWrite(Session *s, uint32_t addr, uint8_t value) {
-    uint8_t a[3] = {0x7F, (uint8_t)((addr >> 15) & 0xFF), (uint8_t)((addr >> 7) & 0xFF)};
-    int rc = busXfer(s, a, NULL, 3);
-    uint8_t w[2] = {(uint8_t)((addr & 0x7F) | 0x80), value};
-    int rc2 = busXfer(s, w, NULL, 2);
-    return rc ? rc : rc2;
+// jln touch: Ilitek TDDI over Huawei THP (SPI mode 0), from the Huawei JLN kernel source
+// (drivers/devkit/tpkit/hostprocessing/ilitek_thp.c):
+//   write: tx[0] = 0x82, then the payload;  read: tx[0] = 0x83, rx len bytes
+//   ICE mode: write [0x25, 0x62, 0x10, 0x18] (ICE_MODE_CTRL_CMD 0x181062, header 0x25)
+//   chip id : ICE read 4 bytes @0x4009C -> expect (id >> 16) == 0x9881/0x9882
+//   dummy   : ICE write 0x51024 = 0xA55A5AA5, read it back
+//   hw reset: high 5 ms, low 5 ms, high 5 ms (ilitek node in the JLN dtsi)
+static int iliWrite(Session *s, const uint8_t *payload, unsigned len) {
+    uint8_t tx[24];
+    if (len > sizeof tx - 1) return -22;
+    tx[0] = 0x82;
+    memcpy(tx + 1, payload, len);
+    return busXfer(s, tx, NULL, len + 1);
 }
-static int nvtRead(Session *s, uint32_t addr, uint8_t *out, unsigned len) {
-    uint8_t a[3] = {0x7F, (uint8_t)((addr >> 15) & 0xFF), (uint8_t)((addr >> 7) & 0xFF)};
-    int rc = busXfer(s, a, NULL, 3);
-    uint8_t txb[16] = {0};
-    if (len > sizeof txb) len = sizeof txb;
-    txb[0] = (uint8_t)(addr & 0x7F);
-    int rc2 = busXfer(s, txb, out, len);
-    return rc ? rc : rc2;
+static int iliRead(Session *s, uint8_t *out, unsigned len) {
+    uint8_t tx[32] = {0};
+    if (len > sizeof tx) return -22;
+    tx[0] = 0x83;
+    return busXfer(s, tx, out, len);
 }
 static void rawProbe(Session &s) {
     char *dst = native_touch_raw_rows[0];
+    geni_spi_setup(&s.spi, 0, 0);
+    busReset(&s, 1); IODelay(5000);
+    busReset(&s, 0); IODelay(5000);
+    busReset(&s, 1); IODelay(5000);
+    uint8_t cmd[4] = {0x25, 0x62, 0x10, 0x18};
+    int rc1 = iliWrite(&s, cmd, 4);
+    uint8_t a[4] = {0x25, 0x9C, 0x00, 0x04};
+    int rc2 = iliWrite(&s, a, 4);
     uint8_t r[8] = {0};
-    geni_spi_setup(&s.spi, 0, 0);   // SPI mode 0 (jln huawei-thp dtsi: spi-mode = 0)
-    // timing_work: reset LOW -> sw reset idle while LOW -> reset HIGH -> 1 ms
-    busReset(&s, 0); IODelay(1000);
-    nvtWrite(&s, 0x3F0FE, 0xAA);
-    busReset(&s, 1); IODelay(1000);
-    int at = snprintf(dst, 120, "NVT");
-    for (unsigned retry = 0; retry < 5; ++retry) {
-        nvtWrite(&s, 0x3F0FE, 0x69);
-        IODelay(10000);
-        nvtWrite(&s, 0x3F0FE, 0xAA);
-        IODelay(10000);
-        nvtRead(&s, 0x1F64E, r, 8);
-        bool any = false;
-        for (unsigned i = 2; i < 8; ++i) if (r[i]) any = true;
-        if (any) { at += snprintf(dst + at, 120 - at, " try%u", retry); break; }
-    }
-    {
-        bool any = false;
-        for (unsigned i = 2; i < 8; ++i) if (r[i]) any = true;
-        if (!any) {
-            // retry the same check in SPI mode 3 (the synaptics node in the DT uses it; cheap to test)
-            at += snprintf(dst + at, 120 - at, " m3");
-            geni_spi_setup(&s.spi, GENI_SPI_CPHA | GENI_SPI_CPOL, 0);
-            busReset(&s, 0); IODelay(1000);
-            nvtWrite(&s, 0x3F0FE, 0xAA);
-            busReset(&s, 1); IODelay(1000);
-            for (unsigned retry = 0; retry < 3; ++retry) {
-                nvtWrite(&s, 0x3F0FE, 0x69);
-                IODelay(10000);
-                nvtWrite(&s, 0x3F0FE, 0xAA);
-                IODelay(10000);
-                nvtRead(&s, 0x1F64E, r, 8);
-                bool got = false;
-                for (unsigned i = 2; i < 8; ++i) if (r[i]) got = true;
-                if (got) { at += snprintf(dst + at, 120 - at, " try%u", retry); break; }
-            }
-        }
-    }
-    for (unsigned i = 0; i < 8 && at < 100; ++i) at += snprintf(dst + at, 120 - at, " %02x", r[i]);
-    // frame read: write 0x20 then read 8
-    uint8_t f[8] = {0}, fc[8] = {0};
-    fc[0] = 0x20;
-    int rc = busXfer(&s, fc, f, 8);
+    int rc3 = iliRead(&s, r, 5);
+    uint32_t chip = (uint32_t)r[1] | ((uint32_t)r[2] << 8) | ((uint32_t)r[3] << 16) | ((uint32_t)r[4] << 24);
+    uint8_t w[8] = {0x25, 0x24, 0x10, 0x05, 0xA5, 0x5A, 0x5A, 0xA5};
+    int rc4 = iliWrite(&s, w, 8);
+    uint8_t a2[4] = {0x25, 0x24, 0x10, 0x05};
+    int rc5 = iliWrite(&s, a2, 4);
+    uint8_t r2[8] = {0};
+    int rc6 = iliRead(&s, r2, 5);
+    uint32_t dummy = (uint32_t)r2[1] | ((uint32_t)r2[2] << 8) | ((uint32_t)r2[3] << 16) | ((uint32_t)r2[4] << 24);
+    int at = snprintf(dst, 120, "ILI chip %06x dummy %08x rc%d/%d/%d/%d/%d/%d", chip, dummy, rc1, rc2, rc3, rc4, rc5, rc6);
+    uint8_t f[64] = {0};
+    int rc7 = iliRead(&s, f, 64);
     at += snprintf(dst + at, 120 - at, " fr");
-    for (unsigned i = 0; i < 8 && at < 112; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
-    at += snprintf(dst + at, 120 - at, " rc%d", rc);
+    for (unsigned i = 1; i < 9 && at < 112; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
+    at += snprintf(dst + at, 120 - at, " rc%d", rc7);
     native_touch_raw_rows[1][0] = 0;
     snprintf(native_touch_rows[0], sizeof native_touch_rows[0], "%s", native_touch_raw_rows[0]);
 }
