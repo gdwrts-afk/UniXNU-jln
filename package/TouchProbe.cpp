@@ -442,8 +442,20 @@ static void rawProbe(Session &s) {
         iliSeq(&s, &chip3, &dmy3, raw);
         at += snprintf(dst + at, 120 - at, " | m3 c%08x d%08x", chip3, dmy3);
     }
-    uint8_t f[40] = {0};
-    int rcf = iliRead(&s, f, 32);
+    // exit ICE mode (the MCU is off while in ICE): a hardware reset, as ilitek_thp.c chip_detect does
+    geni_spi_setup(&s.spi, 0, 0);
+    busReset(&s, 1); IODelay(5000);
+    busReset(&s, 0); IODelay(5000);
+    busReset(&s, 1); IODelay(20000);
+    uint8_t f[64] = {0};
+    int rcf = 0;
+    for (unsigned tries = 0; tries < 200; ++tries) {
+        rcf = iliRead(&s, f, 64);
+        bool any = false;
+        for (unsigned i = 0; i < 64; ++i) if (f[i]) any = true;
+        if (any) break;
+        IOSleep(50);
+    }
     at += snprintf(dst + at, 120 - at, " f");
     for (unsigned i = 0; i < 8 && at < 112; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
     at += snprintf(dst + at, 120 - at, " rc%d", rcf);
