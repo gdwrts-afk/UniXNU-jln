@@ -408,6 +408,7 @@ static void rawProbe(Session &s) {
         }
     }
     native_touch_raw_rows[1][0] = 0;
+    snprintf(native_touch_rows[0], sizeof native_touch_rows[0], "%s", native_touch_raw_rows[0]);
 }
 
 static void touchThread(void *, wait_result_t) {
@@ -440,7 +441,7 @@ static void touchThread(void *, wait_result_t) {
         s->bus = (struct hx_bus){s, busXfer, busReset, ioDelayUs, busSleepMs};
         s->chip.bus = &s->bus; s->chip.tx = s->tx; s->chip.rx = s->rx;
         mark(*s, 7);
-        if (native_touch_raw) { rawProbe(*s); native_touch_stage_done = 3; break; }
+        if (native_touch_raw) { rawProbe(*s); native_touch_stage_done = 3; IOSleep(30000); break; }
         int r = hx_identify(&s->chip);
         if (r) {fail(7, r); break;}
         native_touch_stage_done = 3;
