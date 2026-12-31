@@ -388,25 +388,36 @@ void publish(unsigned count, const hx_point *p) {
 }
 }  // namespace
 
-// jln raw SPI probe (Huawei THP / chip unknown): reset, then read raw bytes in SPI modes 0 and 3.
+// jln touch: Novatek NT36672C over Huawei THP (SPI mode 0), protocol from the Huawei kernel source
+// (drivers/devkit/tpkit/hostprocessing/novatek_thp.c):
+//   register read : write [0x7F, (addr>>15)&0xFF, (addr>>7)&0xFF], then [addr & 0x7F] and read N bytes
+//   register write: write [0x7F, hi, lo], then [(addr & 0x7F) | 0x80, value]
+//   sw reset      : 0x3F0FE = 0xAA ; chip version trim: 8 bytes @0x1F64E ; frame: write 0x20 then read
 static void rawProbe(Session &s) {
-    static const unsigned modes[2] = {0, 3};
     char *dst = native_touch_raw_rows[0];
-    int at = snprintf(dst, 120, "RAW");
-    for (unsigned mi = 0; mi < 2 && at < 80; ++mi) {
-        geni_spi_setup(&s.spi, (modes[mi] & 1 ? GENI_SPI_CPHA : 0) | (modes[mi] & 2 ? GENI_SPI_CPOL : 0), 0);
-        busReset(&s, 0); IODelay(3000);
-        busReset(&s, 1); IODelay(8000);
-        at += snprintf(dst + at, 120 - at, " M%u", modes[mi]);
-        for (unsigned k = 0; k < 3 && at < 105; ++k) {
-            uint8_t tx[8] = {0}, rx[8] = {0};
-            if (k == 1) tx[0] = 0xF2;
-            if (k == 2) tx[0] = 0xFF;
-            int rc = busXfer(&s, tx, rx, sizeof tx);
-            at += snprintf(dst + at, 120 - at, " %02x%02x%02x%02x%s%d",
-                           rx[0], rx[1], rx[2], rx[3], rc ? "/r" : "/", rc ? rc : 0);
-        }
-    }
+    geni_spi_setup(&s.spi, 0, 0);   // SPI mode 0 (jln huawei-thp dtsi: spi-mode = 0)
+    busReset(&s, 1); IODelay(1000);
+    busReset(&s, 0); IODelay(1000);
+    busReset(&s, 1); IODelay(2000);
+    uint8_t a[8] = {0}, r[8] = {0};
+    a[0] = 0x7F; a[1] = (0x3F0FE >> 15) & 0xFF; a[2] = (0x3F0FE >> 7) & 0xFF;
+    int rc1 = busXfer(&s, a, NULL, 3);
+    a[0] = (uint8_t)((0x3F0FE & 0x7F) | 0x80); a[1] = 0xAA;
+    int rc2 = busXfer(&s, a, NULL, 2);
+    IODelay(10000);
+    a[0] = 0x7F; a[1] = (0x1F64E >> 15) & 0xFF; a[2] = (0x1F64E >> 7) & 0xFF;
+    int rc3 = busXfer(&s, a, NULL, 3);
+    a[0] = (uint8_t)(0x1F64E & 0x7F);
+    int rc4 = busXfer(&s, a, r, 8);
+    int at = snprintf(dst, 120, "NVT id");
+    for (unsigned i = 0; i < 8; ++i) at += snprintf(dst + at, 120 - at, " %02x", r[i]);
+    at += snprintf(dst + at, 120 - at, " rc%d/%d/%d/%d", rc1, rc2, rc3, rc4);
+    uint8_t f[8] = {0}, fc[8] = {0};
+    fc[0] = 0x20;
+    int rc5 = busXfer(&s, fc, f, 8);
+    at += snprintf(dst + at, 120 - at, " fr");
+    for (unsigned i = 0; i < 8 && at < 104; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
+    at += snprintf(dst + at, 120 - at, " rc%d", rc5);
     native_touch_raw_rows[1][0] = 0;
     snprintf(native_touch_rows[0], sizeof native_touch_rows[0], "%s", native_touch_raw_rows[0]);
 }
