@@ -390,50 +390,63 @@ void publish(unsigned count, const hx_point *p) {
 
 // jln touch: Ilitek TDDI over Huawei THP (SPI mode 0), from the Huawei JLN kernel source
 // (drivers/devkit/tpkit/hostprocessing/ilitek_thp.c):
-//   write: tx[0] = 0x82, then the payload;  read: tx[0] = 0x83, rx len bytes
-//   ICE mode: write [0x25, 0x62, 0x10, 0x18] (ICE_MODE_CTRL_CMD 0x181062, header 0x25)
-//   chip id : ICE read 4 bytes @0x4009C -> expect (id >> 16) == 0x9881/0x9882
-//   dummy   : ICE write 0x51024 = 0xA55A5AA5, read it back
-//   hw reset: high 5 ms, low 5 ms, high 5 ms (ilitek node in the JLN dtsi)
+//   write: tx[0] = 0x82 + payload ; read: tx[0] = 0x83, rx len
+//   ICE mode cmd [0x25, 0x62, 0x10, 0x18]; chip id ICE read 4 @0x4009C (expect 0x9881/0x9882 in bits 16..31)
+//   dummy register 0x51024: write 0xA55A5AA5, read back
+//   reset: high 5 ms, low 5 ms, high 5 ms (ilitek node in the JLN dtsi)
 static int iliWrite(Session *s, const uint8_t *payload, unsigned len) {
-    uint8_t tx[24];
+    uint8_t tx[32];
     if (len > sizeof tx - 1) return -22;
     tx[0] = 0x82;
     memcpy(tx + 1, payload, len);
     return busXfer(s, tx, NULL, len + 1);
 }
 static int iliRead(Session *s, uint8_t *out, unsigned len) {
-    uint8_t tx[32] = {0};
+    uint8_t tx[160] = {0};
     if (len > sizeof tx) return -22;
     tx[0] = 0x83;
     return busXfer(s, tx, out, len);
 }
+static void iliSeq(Session *s, uint32_t *chip, uint32_t *dmy, uint8_t *rawid) {
+    uint8_t cmd[4] = {0x25, 0x62, 0x10, 0x18};
+    iliWrite(s, cmd, 4);
+    uint8_t a[4] = {0x25, 0x9C, 0x00, 0x04};
+    iliWrite(s, a, 4);
+    uint8_t r[8] = {0};
+    iliRead(s, r, 5);
+    for (unsigned i = 0; i < 5; ++i) rawid[i] = r[i];
+    *chip = (uint32_t)r[1] | ((uint32_t)r[2] << 8) | ((uint32_t)r[3] << 16) | ((uint32_t)r[4] << 24);
+    uint8_t w[8] = {0x25, 0x24, 0x10, 0x05, 0xA5, 0x5A, 0x5A, 0xA5};
+    iliWrite(s, w, 8);
+    uint8_t a2[4] = {0x25, 0x24, 0x10, 0x05};
+    iliWrite(s, a2, 4);
+    uint8_t r2[8] = {0};
+    iliRead(s, r2, 5);
+    *dmy = (uint32_t)r2[1] | ((uint32_t)r2[2] << 8) | ((uint32_t)r2[3] << 16) | ((uint32_t)r2[4] << 24);
+}
 static void rawProbe(Session &s) {
     char *dst = native_touch_raw_rows[0];
+    uint32_t chip0 = 0, dmy0 = 0, chip3 = 0, dmy3 = 0;
+    uint8_t raw[5] = {0};
     geni_spi_setup(&s.spi, 0, 0);
     busReset(&s, 1); IODelay(5000);
     busReset(&s, 0); IODelay(5000);
     busReset(&s, 1); IODelay(5000);
-    uint8_t cmd[4] = {0x25, 0x62, 0x10, 0x18};
-    int rc1 = iliWrite(&s, cmd, 4);
-    uint8_t a[4] = {0x25, 0x9C, 0x00, 0x04};
-    int rc2 = iliWrite(&s, a, 4);
-    uint8_t r[8] = {0};
-    int rc3 = iliRead(&s, r, 5);
-    uint32_t chip = (uint32_t)r[1] | ((uint32_t)r[2] << 8) | ((uint32_t)r[3] << 16) | ((uint32_t)r[4] << 24);
-    uint8_t w[8] = {0x25, 0x24, 0x10, 0x05, 0xA5, 0x5A, 0x5A, 0xA5};
-    int rc4 = iliWrite(&s, w, 8);
-    uint8_t a2[4] = {0x25, 0x24, 0x10, 0x05};
-    int rc5 = iliWrite(&s, a2, 4);
-    uint8_t r2[8] = {0};
-    int rc6 = iliRead(&s, r2, 5);
-    uint32_t dummy = (uint32_t)r2[1] | ((uint32_t)r2[2] << 8) | ((uint32_t)r2[3] << 16) | ((uint32_t)r2[4] << 24);
-    int at = snprintf(dst, 120, "ILI chip %06x dummy %08x rc%d/%d/%d/%d/%d/%d", chip, dummy, rc1, rc2, rc3, rc4, rc5, rc6);
-    uint8_t f[64] = {0};
-    int rc7 = iliRead(&s, f, 64);
-    at += snprintf(dst + at, 120 - at, " fr");
-    for (unsigned i = 1; i < 9 && at < 112; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
-    at += snprintf(dst + at, 120 - at, " rc%d", rc7);
+    iliSeq(&s, &chip0, &dmy0, raw);
+    int at = snprintf(dst, 120, "ILI m0 c%08x d%08x r%02x%02x%02x%02x%02x", chip0, dmy0, raw[0], raw[1], raw[2], raw[3], raw[4]);
+    if (((chip0 >> 16) != 0x9881) && ((chip0 >> 16) != 0x9882)) {
+        geni_spi_setup(&s.spi, GENI_SPI_CPHA | GENI_SPI_CPOL, 0);
+        busReset(&s, 1); IODelay(5000);
+        busReset(&s, 0); IODelay(5000);
+        busReset(&s, 1); IODelay(5000);
+        iliSeq(&s, &chip3, &dmy3, raw);
+        at += snprintf(dst + at, 120 - at, " | m3 c%08x d%08x", chip3, dmy3);
+    }
+    uint8_t f[40] = {0};
+    int rcf = iliRead(&s, f, 32);
+    at += snprintf(dst + at, 120 - at, " f");
+    for (unsigned i = 0; i < 8 && at < 112; ++i) at += snprintf(dst + at, 120 - at, " %02x", f[i]);
+    at += snprintf(dst + at, 120 - at, " rc%d", rcf);
     native_touch_raw_rows[1][0] = 0;
     snprintf(native_touch_rows[0], sizeof native_touch_rows[0], "%s", native_touch_raw_rows[0]);
 }
