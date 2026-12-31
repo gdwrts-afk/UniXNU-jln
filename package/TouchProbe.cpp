@@ -447,12 +447,14 @@ static void rawProbe(Session &s) {
     busReset(&s, 1); IODelay(5000);
     busReset(&s, 0); IODelay(5000);
     busReset(&s, 1); IODelay(20000);
+    IOSleep(200);
     uint8_t f[64] = {0};
     int rcf = 0;
     for (unsigned tries = 0; tries < 200; ++tries) {
         rcf = iliRead(&s, f, 64);
         bool any = false;
-        for (unsigned i = 0; i < 64; ++i) if (f[i]) any = true;
+        for (unsigned i = 2; i < 64; ++i) if (f[i]) any = true;
+        if (f[0] && f[0] != 0x83) any = true;
         if (any) break;
         IOSleep(50);
     }
