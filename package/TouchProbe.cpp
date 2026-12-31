@@ -427,12 +427,12 @@ static void rawProbe(Session &s) {
         IODelay(10000);
         nvtRead(&s, 0x1F64E, r, 8);
         bool any = false;
-        for (unsigned i = 0; i < 8; ++i) if (r[i]) any = true;
+        for (unsigned i = 2; i < 8; ++i) if (r[i]) any = true;
         if (any) { at += snprintf(dst + at, 120 - at, " try%u", retry); break; }
     }
     {
         bool any = false;
-        for (unsigned i = 0; i < 8; ++i) if (r[i]) any = true;
+        for (unsigned i = 2; i < 8; ++i) if (r[i]) any = true;
         if (!any) {
             // retry the same check in SPI mode 3 (the synaptics node in the DT uses it; cheap to test)
             at += snprintf(dst + at, 120 - at, " m3");
@@ -447,7 +447,7 @@ static void rawProbe(Session &s) {
                 IODelay(10000);
                 nvtRead(&s, 0x1F64E, r, 8);
                 bool got = false;
-                for (unsigned i = 0; i < 8; ++i) if (r[i]) got = true;
+                for (unsigned i = 2; i < 8; ++i) if (r[i]) got = true;
                 if (got) { at += snprintf(dst + at, 120 - at, " try%u", retry); break; }
             }
         }
